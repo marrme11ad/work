@@ -26,7 +26,8 @@ while True:
         e = n.get("element") or {}
         what = ", ".join(n.get("quick") or [])
         if n.get("comment"):
-            what = f"{what}: {n['comment']}" if what else n["comment"]
+            comment = " / ".join(line for line in str(n["comment"]).splitlines() if line.strip())
+            what = f"{what}: {comment}" if what else comment
         print(
             f"UI note {nid} sent: \"{what}\" on #{n.get('route')} ({n.get('viewport')}, {n.get('theme')}) "
             f"<{e.get('tag')}> \"{(e.get('text') or '')[:80]}\" inside \"{e.get('context')}\"",

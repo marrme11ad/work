@@ -1,6 +1,6 @@
 ---
 name: ui-notes
-description: Apply the UI change notes the user left by clicking on parts of the running app with the "Mark something" button (saved in frontend/ui-notes.json), and watch for notes they send with "Send to Claude". Use when the user types /ui-notes, asks to apply or fix their UI notes, or asks Claude to watch for UI notes.
+description: Apply the UI change notes the user left by clicking on parts of the running app with the "Mark something" button, or made by hand with "Edit look" (saved in frontend/ui-notes.json), and watch for notes they send with "Send to Claude". Use when the user types /ui-notes, asks to apply or fix their UI notes, or asks Claude to watch for UI notes.
 ---
 
 # Apply the user's UI notes
@@ -23,6 +23,32 @@ and the live-reload version on port 5173. Notes go through `backend/app/api/ui_n
 `"send": true` means the user pressed **Send to Claude** and expects the change right away: when a chat session is
 watching the file (a Monitor that prints new open notes with `send`), apply that note as soon as it arrives, using
 the steps below for just that note. `"send": false` notes wait for /ui-notes.
+
+## Notes made with "Edit look" (`"kind": "edit"`)
+
+The user changed the page by hand in the "Edit look" panel (`frontend/src/dev/UiEditor.tsx`) and saw a live preview.
+These notes say exactly what they want, so copy it faithfully instead of choosing your own improvement:
+
+```json
+{ "kind": "edit", "quick": ["Edit look"], "comment": "<h1> \"Dashboard\" (in Dashboard): text colour rgb(9, 19, 18) -> var(--accent); move it after <p> \"Stock health...\"",
+  "edits": [ { "element": { "tag": "h1", "text": "Dashboard", "selector": "...", "context": "Dashboard", ... },
+               "style": { "color": { "from": "rgb(9, 19, 18)", "to": "var(--accent)" } },
+               "move": { "where": "after", "of": { "tag": "p", "text": "Stock health across all your locations..." } } } ],
+  "theme_colours": { "light": { "--accent": "#7c3aed" } } }
+```
+
+- `style`: CSS property -> `from` (what the browser showed) and `to` (what they picked). `to` values like `var(--accent)`
+  are theme tokens: use the matching Tailwind/token class (`text-brand`, `bg-card` ...) or `var(--…)`. A fixed colour
+  (`#7c3aed`) they picked on purpose: prefer adding or changing a token in `styles.css` when it is a theme-wide idea,
+  otherwise use it as is. `display: none` means remove or hide that element. Pixel sizes may be rounded to the
+  nearest Tailwind step when it looks the same.
+- `move`: put the element's JSX before/after the JSX of the `of` element (find both by their text). Moving between
+  components may mean passing it through props; keep it simple.
+- `theme_colours`: change those tokens in `frontend/src/styles.css`, under `:root` for light and `:root.dark` for dark.
+- Change only the elements in the note; when the same component draws many (one card of a list), change the component
+  only if that is clearly what they meant, and say so.
+- The page keeps showing the preview until the note is done. On the built app (port 8000) the page then reloads by
+  itself, so run `npm run build` **before** marking an edit note done.
 
 `quick` holds the one-click choices ("I don't like it", "Too big", "Too small", "Colour", "Spacing", "Alignment",
 "Wording", "Remove it", "Make it stand out"); `comment` is what they typed. Either may be empty.
@@ -58,9 +84,9 @@ running (port 8000 for the built app, or `frontend-live` on 5173), since the too
    - Change one place, not a shared class, unless the note is clearly about every instance.
    - Use the colour tokens, never fixed colours, so light and dark both keep working. Check phones (under
      768px) as well when the element appears there.
-5. Make the edits. Then set each applied note to `"status": "done"` and add a short `"done_note"` (what you
-   changed, in a few words). Keep every other field as it is. The Notes panel in the app shows these ticks.
-6. Run `npm run lint` and `npm run build` in `frontend/`, then open the changed pages in the browser preview
-   (`frontend-live`) to check them in light and dark, and at phone width if relevant.
+5. Make the edits, then run `npm run lint` and `npm run build` in `frontend/`.
+6. Set each applied note to `"status": "done"` and add a short `"done_note"` (what you changed, in a few words). Keep
+   every other field as it is. The Notes panel in the app shows these ticks. Then open the changed pages in the
+   browser preview (`frontend-live`) to check them in light and dark, and at phone width if relevant.
 7. Summarise what changed per note. Do not commit unless the user asks; follow the project's Git workflow
    (commit to a branch, the user pushes from GitHub Desktop).
