@@ -8,6 +8,7 @@ sets per request after authentication.
 
 import contextvars
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -28,6 +29,20 @@ def delete_org_files(org_id: int) -> None:
         for suffix in ("", "-journal", "-wal", "-shm"):
             Path(str(base) + suffix).unlink(missing_ok=True)
     _migrated.discard(str(database))
+
+
+ORG_FILE_NAME = re.compile(r"^org_(\d+)\.(?:db|importing)(?:-journal|-wal|-shm)?$")
+
+
+def org_files() -> list[tuple[int, Path]]:
+    """Every file in the organizations folder, as (organization ID, path)."""
+    folder = DATA_DIR / "orgs"
+    found = []
+    if folder.exists():
+        for path in folder.iterdir():
+            if named := ORG_FILE_NAME.match(path.name):
+                found.append((int(named.group(1)), path))
+    return found
 
 
 def use_org(org_id: int) -> None:

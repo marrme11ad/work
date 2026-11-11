@@ -3,19 +3,18 @@
 import hashlib
 import hmac
 import json
+import threading
 import time
 import unittest
 from unittest import mock
 
-from app.accounts import billing
+from app.accounts import billing, users
 from app.accounts.billing import BillingError
 from app.security import credentials, outbound_http
-from tests.support import fresh_state
-
-WEBHOOK_SECRET = "whsec_test_0123456789abcdef"
+from tests.support import OTHER_WEBHOOK_SECRET, STRIPE_LIVE_KEY, STRIPE_TEST_KEY, STRIPE_WEBHOOK_SECRET, fresh_state
 
 
-def _signed(payload: bytes, secret: str = WEBHOOK_SECRET, timestamp: int | None = None) -> str:
+def _signed(payload: bytes, secret: str = STRIPE_WEBHOOK_SECRET, timestamp: int | None = None) -> str:
     timestamp = timestamp or int(time.time())
     signature = hmac.new(secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256).hexdigest()
     return f"t={timestamp},v1={signature}"
@@ -25,8 +24,8 @@ class StripeTestCase(unittest.TestCase):
     def setUp(self):
         fresh_state()
         credentials.forget()
-        credentials.store("STRIPE_SECRET_KEY", "sk_test_0123456789abcdefghij")
-        credentials.store("STRIPE_WEBHOOK_SECRET", WEBHOOK_SECRET)
+        credentials.store("STRIPE_SECRET_KEY", STRIPE_TEST_KEY)
+        credentials.store("STRIPE_WEBHOOK_SECRET", STRIPE_WEBHOOK_SECRET)
         self.addCleanup(credentials.forget)
         self.addCleanup(lambda: credentials.secrets_file().unlink(missing_ok=True))
 
@@ -38,7 +37,7 @@ class RequestTest(StripeTestCase):
             billing._request("GET", ("subscriptions", "sub_1Abc23"), {"expand": ["customer"]})
         method, host, path = send.call_args.args
         self.assertEqual((method, host, path), ("GET", "api.stripe.com", ("v1", "subscriptions", "sub_1Abc23")))
-        self.assertEqual(send.call_args.kwargs["headers"]["Authorization"], "Bearer sk_test_0123456789abcdefghij")
+        self.assertEqual(send.call_args.kwargs["headers"]["Authorization"], f"Bearer {STRIPE_TEST_KEY}")
         self.assertNotIn("sk_test", json.dumps([send.call_args.kwargs["query"], path]))
 
     def test_ids_that_could_change_the_request_path_are_refused(self):
@@ -117,7 +116,7 @@ class WebhookTest(StripeTestCase):
     def test_unsigned_forged_altered_or_old_webhooks_are_refused(self):
         refused = {
             "no signature": (self.PAYLOAD, ""),
-            "wrong secret": (self.PAYLOAD, _signed(self.PAYLOAD, secret="whsec_someone_elses")),
+            "wrong secret": (self.PAYLOAD, _signed(self.PAYLOAD, secret=OTHER_WEBHOOK_SECRET)),
             "altered body": (self.PAYLOAD.replace(b"cus_Abc12345", b"cus_Attacker1"), _signed(self.PAYLOAD)),
             "ten minutes old": (self.PAYLOAD, _signed(self.PAYLOAD, timestamp=int(time.time()) - 600)),
             "not JSON": (b"<xml/>", _signed(b"<xml/>")),
@@ -133,6 +132,98 @@ class WebhookTest(StripeTestCase):
         self.assertFalse(billing.webhooks_configured())
         with self.assertRaises(BillingError):
             billing.verify_webhook(self.PAYLOAD, _signed(self.PAYLOAD))
+
+    def test_a_live_event_is_refused_while_testing_and_a_test_event_while_live(self):
+        def event(livemode: bool) -> bytes:
+            return json.dumps(dict(id="evt_2", type="invoice.paid", livemode=livemode, data=dict(object={}))).encode()
+
+        self.assertEqual(
+            billing.verify_webhook(event(False), _signed(event(False)))["id"], "evt_2"
+        )  # test key, test event
+        with self.assertRaises(BillingError):
+            billing.verify_webhook(event(True), _signed(event(True)))
+        credentials.store("STRIPE_SECRET_KEY", STRIPE_LIVE_KEY)
+        with self.assertRaises(BillingError):
+            billing.verify_webhook(event(False), _signed(event(False)))
+
+
+class MoneyBackTest(StripeTestCase):
+    """The money-back guarantee refunds the first payment once, however the requests arrive."""
+
+    def setUp(self):
+        super().setUp()
+        org_id = users.create_org("Paying Company")
+        with users.conn() as c:
+            c.execute(
+                "UPDATE organizations SET subscription_status='active', stripe_subscription_id='sub_Abc12345', "
+                "first_payment_at=? WHERE id=?",
+                (users.iso(users.now()), org_id),
+            )
+        self.org = users.one("SELECT * FROM organizations WHERE id=?", (org_id,))
+        self.sent = []
+
+    def stripe(self, method, path, params=None, *, idempotency_key=None):
+        """Stands in for Stripe: remembers what was asked and answers like the real API."""
+        self.sent.append((method, "/".join(path), idempotency_key))
+        if path == ("refunds",):
+            time.sleep(0.05)  # long enough for the other requests to arrive meanwhile
+        return {"id": "sub_Abc12345", "status": "canceled", "customer": "cus_Abc12345"}
+
+    def refunds(self) -> list:
+        return [request for request in self.sent if request[1] == "refunds"]
+
+    def test_many_requests_at_once_refund_only_once(self):
+        outcomes = []
+        start = threading.Barrier(6)
+
+        def ask():
+            start.wait()
+            try:
+                billing.refund_and_cancel(self.org)
+                outcomes.append("refunded")
+            except BillingError:
+                outcomes.append("refused")
+
+        with (
+            mock.patch.object(billing, "_request", side_effect=self.stripe),
+            mock.patch.object(
+                billing, "_first_paid_invoice", return_value={"id": "in_1", "payment_intent": "pi_Abc12345"}
+            ),
+            mock.patch.object(billing, "sync_subscription"),
+        ):
+            threads = [threading.Thread(target=ask) for _ in range(6)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(sorted(outcomes), ["refunded"] + ["refused"] * 5)
+        self.assertEqual(len(self.refunds()), 1)
+
+    def test_a_repeated_refund_request_carries_the_same_key_so_stripe_pays_once(self):
+        with (
+            mock.patch.object(billing, "_request", side_effect=self.stripe),
+            mock.patch.object(
+                billing, "_first_paid_invoice", return_value={"id": "in_1", "payment_intent": "pi_Abc12345"}
+            ),
+            mock.patch.object(billing, "sync_subscription"),
+        ):
+            billing.refund_and_cancel(self.org)
+            billing._release_money_back(self.org["id"])  # as if the answer had been lost and the request repeated
+            billing.refund_and_cancel(self.org)
+        keys = {key for _, _, key in self.refunds()}
+        self.assertEqual(keys, {f"money-back-{self.org['id']}-pi_Abc12345"})
+
+    def test_the_guarantee_stays_available_when_nothing_was_refunded(self):
+        failure = BillingError("Couldn't reach the payment provider", provider_fault=True)
+        with (
+            mock.patch.object(
+                billing, "_first_paid_invoice", return_value={"id": "in_1", "payment_intent": "pi_Abc12345"}
+            ),
+            mock.patch.object(billing, "_request", side_effect=failure),
+            self.assertRaises(BillingError),
+        ):
+            billing.refund_and_cancel(self.org)
+        self.assertEqual(users.one("SELECT money_back_used FROM organizations")["money_back_used"], 0)
 
 
 if __name__ == "__main__":

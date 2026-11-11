@@ -21,20 +21,30 @@ from .mailer import OUTBOX
 LINK = re.compile(r"https?://[^\s<>\"']+")
 
 
-def show(count: int = 1) -> int:
+def newest(count: int = 1) -> list[dict]:
+    """The newest saved emails, newest first, each as {"to", "subject", "links"}."""
     saved = sorted(OUTBOX.glob("*.eml"), reverse=True)[:count] if OUTBOX.exists() else []
-    if not saved:
-        print(f"No saved emails in {OUTBOX}.")
-        return 1
+    emails = []
     for path in saved:
         message = email.message_from_bytes(path.read_bytes(), policy=email.policy.default)
         body = message.get_body(preferencelist=("plain",))
         text = body.get_content() if body else ""
         main_part = text.split("\n--\n")[0]  # the footer (unsubscribe, privacy policy) comes after "--"
-        print(f"To:      {log_safety.clean(message['To'])}")
-        print(f"Subject: {log_safety.clean(message['Subject'])}")
-        for link in LINK.findall(main_part):
-            print(f"Link:    {log_safety.clean(link.rstrip('.,)'), max_length=500)}")
+        links = [link.rstrip(".,)") for link in LINK.findall(main_part)]
+        emails.append({"to": str(message["To"]), "subject": str(message["Subject"]), "links": links})
+    return emails
+
+
+def show(count: int = 1) -> int:
+    emails = newest(count)
+    if not emails:
+        print(f"No saved emails in {OUTBOX}.")
+        return 1
+    for saved in emails:
+        print(f"To:      {log_safety.clean(saved['to'])}")
+        print(f"Subject: {log_safety.clean(saved['subject'])}")
+        for link in saved["links"]:
+            print(f"Link:    {log_safety.clean(link, max_length=500)}")
         print()
     return 0
 

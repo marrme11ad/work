@@ -15,6 +15,8 @@ import hmac
 import secrets
 import threading
 
+from ..security.rate_limiting import TooManyAttempts
+
 MIN_LENGTH = 10
 MAX_LENGTH = 256  # longer input is refused rather than hashed: hashing very long text wastes CPU
 
@@ -25,8 +27,10 @@ SALT_BYTES = 16
 HASH_BYTES = 32
 _TIMING_SALT = b"same-time-for-unknown-accounts"
 # Each hash needs about 32 MB for a moment. Only a few run at once, so a burst of sign-in attempts makes
-# the others wait their turn instead of using up the server's memory.
+# the others wait their turn instead of using up the server's memory. A request that would wait longer
+# than MAX_WAIT_SECONDS is refused ("429 Too Many Requests") rather than left holding a server thread.
 MAX_HASHES_AT_ONCE = 4
+MAX_WAIT_SECONDS = 5
 _hashing_slots = threading.BoundedSemaphore(MAX_HASHES_AT_ONCE)
 
 
@@ -42,8 +46,12 @@ def problem(password: str) -> str | None:
 
 
 def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
-    with _hashing_slots:
+    if not _hashing_slots.acquire(timeout=MAX_WAIT_SECONDS):
+        raise TooManyAttempts
+    try:
         return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=HASH_BYTES, maxmem=MAX_MEMORY_BYTES)
+    finally:
+        _hashing_slots.release()
 
 
 def spend_hashing_time(password: str) -> None:

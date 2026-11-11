@@ -150,17 +150,19 @@ export default function DataProcessingAddendum() {
         <tbody>
           <tr><td>Passwords</td><td>Stored only as salted scrypt hashes, never in readable form. They must be at least 10 characters with upper- and
             lower-case letters and a number. Deleting an account or an organization needs the password.</td></tr>
-          <tr><td>Sessions and one-time links</td><td>Sign-in sessions and one-time links (invitations, password resets, privacy-request confirmations)
-            use random tokens that are stored only as SHA-256 hashes. Links work once. Sessions expire after 14 days, invitations after 72 hours and
-            password resets after 1 hour. Page scripts can't read the session cookie, and browsers don't send it with other sites' forms or background
-            requests. Sign-in attempts and outgoing emails are rate-limited.</td></tr>
+          <tr><td>Sessions and one-time links</td><td>Sign-in sessions and one-time links (sign-up, invitations, password resets, privacy-request
+            confirmations) use random tokens that are stored only as SHA-256 hashes. Links work once, and asking for a new one cancels the old one.
+            Sessions expire after 14 days, invitations after 72 hours, sign-up links after 24 hours and password resets after 1 hour. An account
+            becomes active only after its owner opens the link sent to its email address. Page scripts can't read the session cookie, and browsers
+            don't send it with other sites' forms or background requests. Sign-in attempts, emailed links and outgoing emails are rate-limited.</td></tr>
           <tr><td>Access by role</td><td>Every request is checked on the server against the user's role. Only admins can invite or remove users, change
             roles, import data, manage billing, and export or delete the organization. Creating, placing and cancelling purchase orders needs the admin
             or buyer role.</td></tr>
           <tr><td>Separation between customers</td><td>Each organization's business data is kept in its own database file. Each request opens only the
             signed-in user's organization file, so one customer's queries can't reach another's data. Deleting an organization removes its file.</td></tr>
           <tr><td>Web application protections</td><td>Changes through the API need a request header that other websites can't send, which blocks
-            cross-site request forgery (CSRF). A Content Security Policy only allows scripts from our own site, plus the analytics script after consent.
+            cross-site request forgery (CSRF). A Content Security Policy only allows scripts from our own site: no third-party script is loaded,
+            not even for analytics.
             Other sites can't frame the Service, and API responses aren't cached.</td></tr>
           <tr><td>Encryption in transit</td><td>All connections use HTTPS, and browsers are told to use only HTTPS (HSTS).</td></tr>
           <tr><td>Encryption at rest</td><td><Value v="[FILL IN: e.g. encrypted disks and backups at your hosting provider. The application doesn't encrypt its database files itself.]" /></td></tr>

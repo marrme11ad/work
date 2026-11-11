@@ -1,7 +1,6 @@
 """Market & location signals, their suggested adjustments, and where each location is (Settings > Locations)."""
 
 import re
-import threading
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -86,7 +85,8 @@ def refresh(user: dict = Depends(admin)):
     if monitor.is_running(user["org_id"]):
         return {"started": False, "running": True}
     rate_limiting.signal_refresh_per_organization.check(str(user["org_id"]))
-    threading.Thread(target=monitor.run_for_org, args=(user["org_id"],), daemon=True).start()
+    if not monitor.run_in_background(user["org_id"]):
+        raise HTTPException(503, "Signal checks are busy right now. Please try again in a few minutes.")
     return {"started": True, "running": True}
 
 

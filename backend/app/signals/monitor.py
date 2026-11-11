@@ -10,11 +10,13 @@ import threading
 import time
 from datetime import date, timedelta
 
+from .. import deferred
 from ..accounts import users
 from ..config import site
 from ..database import get_conn, org_db_path, row, rows, use_org
 from ..notifications import mailer
 from ..planning import cache
+from ..security import log_safety
 from . import source_cache
 from .common import now_iso
 from .holidays import closure_candidates, location_holiday_candidates
@@ -31,13 +33,40 @@ INTERVAL_MIN = int(os.environ.get("SIGNALS_INTERVAL_MIN", "60"))
 ENABLED = os.environ.get("SCM_DISABLE_SIGNALS", "") != "1"
 MAX_INSTANT_EMAILS = 3  # per organization per day
 KEEP_DAYS = 90  # history kept after a signal or adjustment ends
-# Organizations whose checks are running now: one run per organization at a time
+# Organizations whose checks are running now (one run per organization at a time) or waiting to start
 _lock = threading.Lock()
 _running: set[int] = set()
+_waiting: set[int] = set()
+# Checks a person starts (a new demo, the "Check now" button) run on these threads; the hourly scheduler
+# has its own. A check takes minutes, so only a few may wait: when the list is full the organization is
+# simply checked at the next hourly run. This keeps a burst of visitors from starting a burst of threads.
+_on_demand = deferred.Worker("signal-checks", threads=2, max_waiting=20)
 
 
 def is_running(org_id: int) -> bool:
-    return org_id in _running
+    """True if a check for this organization is running or about to start."""
+    return org_id in _running or org_id in _waiting
+
+
+def run_in_background(org_id: int) -> bool:
+    """Start a check for one organization without waiting for it. False if too many are already waiting."""
+    with _lock:
+        if org_id in _running or org_id in _waiting:
+            return True  # already on its way
+        _waiting.add(org_id)
+    if _on_demand.run_soon(_run_waiting, org_id):
+        return True
+    with _lock:
+        _waiting.discard(org_id)
+    return False
+
+
+def _run_waiting(org_id: int) -> None:
+    try:
+        run_for_org(org_id)
+    finally:
+        with _lock:
+            _waiting.discard(org_id)
 
 
 def run_for_org(org_id: int) -> dict:
@@ -47,10 +76,13 @@ def run_for_org(org_id: int) -> dict:
             return dict(skipped=True)
         _running.add(org_id)
     try:
+        if not org_db_path(org_id).exists():  # deleted, or a sign-up that was never finished
+            return dict(skipped=True)
         use_org(org_id)
         return _run(org_id)
     finally:
-        _running.discard(org_id)
+        with _lock:
+            _running.discard(org_id)
 
 
 def _run(org_id: int) -> dict:
@@ -68,7 +100,7 @@ def _run(org_id: int) -> dict:
         except SourceError as e:
             errors.append(f"{label}: {e}")
         except Exception as e:  # one broken source must not stop the others
-            log.exception("Signal check failed: %s", label)
+            log.exception("Signal check failed: %s", log_safety.clean(label))  # labels hold customers' place names
             errors.append(f"{label}: unexpected error ({type(e).__name__})")
         return []
 

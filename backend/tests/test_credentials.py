@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 
 from app.security import credentials
-
-REAL_VALUE = "sk_live_51ABCdefGHIjklMNOpqrSTUvwxYZ0123456789"
+from tests.support import API_KEY, OTHER_API_KEY
+from tests.support import STRIPE_LIVE_KEY as REAL_VALUE  # shaped like a real key, but made up
 
 
 class SecretTest(unittest.TestCase):
@@ -69,10 +69,10 @@ class SecretsFileTest(unittest.TestCase):
                 credentials.get("STRIPE_SECRET_KEY")
 
     def test_changes_are_picked_up_and_removal_works(self):
-        credentials.store("ANTHROPIC_API_KEY", "first-value-1234567890")
-        self.assertEqual(credentials.get("ANTHROPIC_API_KEY").reveal(), "first-value-1234567890")
-        credentials.store("ANTHROPIC_API_KEY", "second-value-1234567890")
-        self.assertEqual(credentials.get("ANTHROPIC_API_KEY").reveal(), "second-value-1234567890")
+        credentials.store("ANTHROPIC_API_KEY", API_KEY)
+        self.assertEqual(credentials.get("ANTHROPIC_API_KEY").reveal(), API_KEY)
+        credentials.store("ANTHROPIC_API_KEY", OTHER_API_KEY)
+        self.assertEqual(credentials.get("ANTHROPIC_API_KEY").reveal(), OTHER_API_KEY)
         self.assertTrue(credentials.remove("ANTHROPIC_API_KEY"))
         self.assertFalse(credentials.get("ANTHROPIC_API_KEY"))
 

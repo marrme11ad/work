@@ -9,7 +9,7 @@ Audited 2026-11-11. Regenerate this list whenever dependencies change.
 | Licences | All permissive (MIT, ISC, BSD-3-Clause, Apache-2.0, PSF-2.0). No copyleft (GPL/AGPL) licences. |
 | Known vulnerabilities | `npm audit`: 0, including development tools. `pip-audit`: 0 (checked 2026-11-11). Run both before each release. `frontend/package.json` has one `overrides` entry that gives the linter a patched `minimatch`; remove it once `typescript-eslint` depends on minimatch 11 or later itself. |
 | Tracking / telemetry SDKs | None that send data. `opentelemetry-api` is pulled in by FastAPI and the Anthropic SDK, but only the no-op API is installed (no SDK or exporter), so it collects and sends nothing. |
-| Network calls from the frontend bundle | None to third parties. The only external script is the analytics script (Plausible), and it loads only after a visitor opts in and an analytics domain is configured. |
+| Network calls from the frontend bundle | No script, font or image is loaded from a third party. The one outside call is a page-view count (the page's name only) sent by our own code to Plausible, and only after a visitor opts in and an analytics domain is configured. |
 | Fonts | None bundled or loaded from a CDN. The UI uses the operating system's own font (`system-ui`), so there's nothing to license. |
 | Images and icons | None bundled. Icons are standard Unicode characters rendered in the system font. Charts are generated SVG. If you add a logo, photos or icon packs, record their source and licence below. |
 

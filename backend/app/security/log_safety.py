@@ -23,7 +23,8 @@ def clean(value: object, max_length: int = MAX_LOGGED_LENGTH) -> str:
     """`value` as one line of printable text, safe to log or print."""
     line_breaks = ("Zl", "Zp")  # Unicode line and paragraph separators
     text = "".join(
-        " " if unicodedata.category(ch)[0] == "C" or unicodedata.category(ch) in line_breaks else ch for ch in str(value)
+        " " if unicodedata.category(ch)[0] == "C" or unicodedata.category(ch) in line_breaks else ch
+        for ch in str(value)
     )
     text = " ".join(text.split())
     return text if len(text) <= max_length else text[:max_length] + "..."

@@ -56,17 +56,27 @@ Every cross-cutting protection lives in `backend/app/security/`.
 |---|---|---|
 | **SQL injection** | Every statement is fixed text; values only travel as `?` or `:name` parameters. A test reads the whole code base and fails if any SQL is assembled at run time. | all modules; `tests/test_sql_is_fixed_text.py` |
 | **Server-side request forgery (SSRF)** | The server can only call an allow-list of hosts, over HTTPS on port 443, without following redirects. A host that resolves to an internal address is refused, and the connection goes to the exact address that was checked. Callers pass a host, path segments and parameters, never a URL. | `security/outbound_http.py` |
-| **Stolen or leaked keys** | See the section above. | `security/credentials.py` |
+| **Stolen or leaked keys** | See the section above. A test also reads every file of the project and fails if anything shaped like a key, token or written-out password is found, made-up test values included. | `security/credentials.py`, `tests/test_no_secrets_in_source.py` |
 | **Cross-site request forgery (CSRF)** | State-changing requests need a header only our own pages can add, and the browser's `Origin` header must name this site (other ports on the same computer are accepted only while the site is configured for local development). The session cookie is `HttpOnly` and `SameSite=Lax` (and `Secure` on HTTPS). | `security/request_guards.py` |
 | **Cross-site scripting (XSS)** | React escapes everything it renders and the code never inserts raw HTML. A Content-Security-Policy header allows scripts only from this site. Links built from outside data are only shown if they are ordinary web links. | `frontend/src`, `security/request_guards.py`, `frontend/src/utils/safeLinks.ts` |
+| **A compromised outside script** (for example an analytics provider's) | None is ever loaded, so no other company's code runs inside the application. After a visitor agrees, our own code sends the provider the *name* of the page, never its address. | `frontend/src/utils/analytics.ts`, `security/request_guards.py` |
 | **Password guessing** | 10 attempts per account and 30 per network address every 15 minutes. Passwords are stored only as salted scrypt hashes (OWASP-recommended work factor), and older hashes are upgraded at the next sign-in. Sign-in takes the same time whether or not the account exists. | `security/rate_limiting.py`, `accounts/passwords.py` |
-| **Flooding** (sign-ups, demos, emails, forms) | Limits per network address and per recipient. | `security/rate_limiting.py` |
+| **Accounts for addresses nobody confirmed** | Signing up only emails a link. The account exists, and gets its password, when the person who received the link uses it. Invitations work the same way. | `api/auth.py`, `accounts/users.py` |
+| **Finding out who has an account** | Sign-up and "forgot my password" answer the same way, and take the same time, for every address: the request only checks its input and the real work happens afterwards in a background worker. Inviting an address never shows whether it has an account in another organization. | `api/auth.py`, `deferred.py`, `api/settings.py` |
+| **Stolen or reused emailed links** | Links hold a random token stored only as a hash. A link works once, even if it is opened twice at the same moment; asking for a new one cancels the old one; a password reset signs every device out and emails the owner. Tokens travel in the request body, are removed from the browser's address bar when the page opens, and are masked in the access log. | `accounts/users.py`, `frontend/src/utils/linkToken.ts`, `security/log_safety.py` |
+| **Flooding and exhausting the server** | Limits per network address and per recipient on sign-ups, demos, emails, public forms and emailed links; a ceiling on API calls per signed-in person; at most four password hashes at once; background work runs on a fixed number of threads with fixed-size waiting lists; caches and limiter tables have a maximum size. | `security/rate_limiting.py`, `deferred.py`, `accounts/passwords.py`, `planning/cache.py` |
 | **Oversized or malicious uploads** | Requests over 1 MB are refused before they are read; only a signed-in admin may upload a data file (up to `MAX_IMPORT_MB`). Spreadsheets are checked for "zip bombs" and parsed with a hardened XML reader; rows and text lengths are limited. | `security/request_guards.py`, `planning/data_import.py` |
 | **Email header or content injection** | Email addresses and names are validated on the way in; everything placed in an HTML email is escaped. The mail server's certificate is verified. | `security/validation.py`, `notifications/` |
 | **One customer reading another's data** | Each organization has its own database file, chosen from the signed-in session, never from the request. | `database.py`, `api/dependencies.py` |
 | **Other users of the server reading data** | The data folder and everything in it is readable by the server's own user only. | `security/storage.py` |
 | **Clickjacking, content sniffing** | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and HSTS on HTTPS. | `security/request_guards.py` |
-| **Forged payment notifications** | Stripe webhooks are accepted only with a valid, recent signature. Stripe IDs that become part of a request path must have Stripe's ID shape, and the browser is only ever redirected to `stripe.com`. | `accounts/billing.py` |
+| **Forged payment notifications** | Stripe webhooks are accepted only with a valid, recent signature, and only if they are for the same mode (test or live) as the configured key. Stripe IDs that become part of a request path must have Stripe's ID shape, and the browser is only ever redirected to `stripe.com`. | `accounts/billing.py` |
+| **Getting around business rules** | Team rules (an organization always keeps an admin) and the money-back refund are checked and applied in one database transaction, so simultaneous requests cannot both pass; the refund also carries a fixed idempotency key, so Stripe pays it once. Billing pages are for admins. A plan can be started without Stripe only in local development. | `accounts/users.py`, `accounts/billing.py`, `api/settings.py` |
+| **Data left behind after deletion** | Deleting an organization removes its database and every file beside it at once, and an hourly sweep removes any file that belongs to no organization. Reloading the sample data also clears signals, adjustments and watched places. Sign-ups that are never finished are deleted after 2 days. | `database.py`, `accounts/users.py`, `planning/sample_data.py` |
+| **Forged log lines, secrets in logs** | Text from outside is reduced to one printable line before it is logged or shown in the operator's terminal. Email failures are logged without the recipient's address. | `security/log_safety.py`, `notifications/mailer.py` |
+| **Sign-in links stored on disk** | Emails are saved to files only in local development. A real site sends them or fails; it never writes them to disk. | `notifications/mailer.py` |
+| **Fake consent records** | A cookie-consent record is kept only if it matches the consent cookie the same browser sends and names the current policy version. | `api/public.py` |
+| **Misuse of the operator tool** | It runs only as the operating-system account that owns the data folder, shows what will be erased, and asks for the address to be typed again. | `accounts/privacy_cli.py` |
 
 ## How to check
 
@@ -87,6 +97,9 @@ cd frontend && npm audit                # known vulnerabilities in JavaScript de
 
 Run all of these before every release and whenever dependencies change.
 
+On GitHub the same checks run by themselves after every push and once a week
+(`.github/workflows/checks.yml`). A green tick next to a commit means they all passed.
+
 ## Your part when running it in production
 
 - Serve the site over **HTTPS only** and set `PUBLIC_URL` to the `https://` address. That switches on
@@ -98,6 +111,13 @@ Run all of these before every release and whenever dependencies change.
 - Use an encrypted disk, and back up `backend/data/` to a place with the same access rules.
 - Keep uvicorn's access log no longer than the Privacy Policy says (it contains visitor addresses), or
   start with `--no-access-log`.
+- One address carries a token: the unsubscribe button built into mail programs calls
+  `/api/email/one-click/<token>` (a standard fixes that form). The application masks it in its own access
+  log. Make your reverse proxy do the same, or not log that path.
+- Set `SMTP_HOST` and the `SMTP_PASSWORD` secret. Without a mail server a real site cannot create accounts,
+  send invitations or reset passwords (those requests answer "503").
+- Let the reverse proxy limit connections and slow requests (for example nginx `limit_conn` and timeouts).
+  The limits in the application count requests, not open connections.
 - Keep Python, Node and the dependencies up to date, and re-run the checks above after each update.
 - Rotate a key straight away if it may have been exposed: create a new one at the provider, store it with
   the `credentials set` command, and revoke the old one.
@@ -106,8 +126,13 @@ Run all of these before every release and whenever dependencies change.
 
 - Rate limits are kept in the memory of one server process. With several processes or servers, move
   them to a shared store such as Redis.
-- Sign-up says when an email address already has an account. That is friendlier but lets someone test
-  whether an address is registered (slowed down by the sign-up limit).
+- Someone who knows an email address can use up its sign-in attempts and make its owner wait up to 15
+  minutes. That is the price of stopping password guessing.
+- A browser may keep the address of an emailed link in its own history even though the page removes the
+  token from the address bar. Links are single-use and short-lived for that reason.
+- **Plan limits are not enforced.** The limits printed on the pricing page (users, products, locations)
+  and the need for a paid plan at all are not checked anywhere in the code: every signed-up organization
+  can use everything. Decide the rules and add them before charging customers.
 - Unsubscribe links do not expire, because old emails must keep working. They can only switch alert
   emails on or off.
 - There is no two-factor sign-in yet.

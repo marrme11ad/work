@@ -2,9 +2,32 @@
 
 import asyncio
 import json
+import secrets
 from dataclasses import dataclass, field
 
 OWN_PAGE = {"X-Requested-With": "fetch"}  # the header our own pages add to every request
+
+# ---------------------------------------------------------------- made-up values
+# Nothing here is a real password, key or token. The tests use these for throw-away accounts in a
+# throw-away data folder (see tests/__init__.py). Each value is put together from pieces when the
+# tests run, so tools that search code for leaked secrets find nothing they could mistake for a real
+# one. Take made-up values from here instead of typing new ones into a test
+# (tests/test_no_secrets_in_source.py checks this).
+PASSWORD = "-".join(("Correct", "Horse", "9"))
+OTHER_PASSWORD = "-".join(("Another", "Horse", "10"))
+WRONG_PASSWORD = "-".join(("Wrong", "Password", "1"))
+WEAK_PASSWORD = "".join(("all", "lowercase", "1"))  # breaks the password rules: no upper-case letter
+STRIPE_TEST_KEY = "_".join(("sk", "test", "0123456789abcdefghij"))
+STRIPE_LIVE_KEY = "_".join(("sk", "live", "x" * 24))
+STRIPE_WEBHOOK_SECRET = "_".join(("whsec", "test", "0123456789abcdef"))
+OTHER_WEBHOOK_SECRET = "_".join(("whsec", "someone", "elses"))
+API_KEY = "-".join(("made", "up", "api", "key", "123456"))
+OTHER_API_KEY = "-".join(("another", "made", "up", "api", "key"))
+
+
+def made_up_token() -> str:
+    """A random token shaped like the ones in emailed links. New on every call."""
+    return secrets.token_urlsafe(32)
 
 
 @dataclass
@@ -85,34 +108,68 @@ def call(
     return asyncio.run(_run(app, scope, chunks if chunks is not None else [body or b""]))
 
 
+def settle() -> None:
+    """Wait until the work that requests leave for the background (looking up accounts, emails) is done."""
+    from app.api import auth
+
+    auth.after_answering.wait_until_idle()
+
+
 def fresh_state() -> None:
-    """Start a test from a clean slate: no accounts, no organization data and no rate limit used up."""
+    """Start a test from a clean slate: no accounts, no organization data, no emails, no rate limit used up."""
     from app.accounts import users
-    from app.database import DATA_DIR
+    from app.database import org_files
+    from app.notifications import mailer
     from app.security import rate_limiting
 
+    settle()
     users.init()
     with users.conn() as c:
         c.execute("DELETE FROM organizations")  # also deletes users, sessions and tokens
         c.execute("DELETE FROM consents")
         c.execute("DELETE FROM privacy_requests")
         c.execute("DELETE FROM stripe_events")
-    for database_file in (DATA_DIR / "orgs").glob("*.db"):
-        database_file.unlink()
+    for _, data_file in org_files():
+        data_file.unlink()
+    if mailer.OUTBOX.exists():
+        for saved_email in mailer.OUTBOX.glob("*.eml"):
+            saved_email.unlink()
     for limiter in vars(rate_limiting).values():
         if isinstance(limiter, rate_limiting.RateLimiter):
             limiter.reset()
 
 
-def sign_up(email: str = "owner@example.com", password: str = "Correct-Horse-9", company: str = "Test Company") -> dict:
-    """Create an account and return its session cookie."""
-    reply = call(
+def emails_to(address: str) -> list[dict]:
+    """The emails "sent" to an address (tests save them to a folder instead), newest first."""
+    from app.notifications import outbox
+
+    settle()
+    return [saved for saved in outbox.newest(50) if saved["to"] == address]
+
+
+def emailed_token(address: str, page: str) -> str:
+    """The token in the newest email to `address` whose link opens `page`, for example "finish-signup"."""
+    for saved in emails_to(address):
+        for link in saved["links"]:
+            if f"/#/{page}/" in link:
+                return link.rsplit("/", 1)[1]
+    raise AssertionError(f"No email with a {page} link was sent to {address}")
+
+
+def sign_up(email: str = "owner@example.com", password: str = PASSWORD, company: str = "Test Company") -> dict:
+    """Create an account the way a person does (ask, open the emailed link, choose a password).
+    Returns its session cookie."""
+    asked = call(
+        "POST", "/api/auth/signup", headers=OWN_PAGE, json_body=dict(company=company, name="Test Owner", email=email)
+    )
+    assert asked.status == 200, asked.body
+    finished = call(
         "POST",
-        "/api/auth/signup",
+        "/api/auth/finish-signup",
         headers=OWN_PAGE,
         json_body=dict(
-            company=company, name="Test Owner", email=email, password=password, accept_terms=True, confirm_age=True
+            token=emailed_token(email, "finish-signup"), password=password, accept_terms=True, confirm_age=True
         ),
     )
-    assert reply.status == 200, reply.body
-    return reply.cookies
+    assert finished.status == 200, finished.body
+    return finished.cookies

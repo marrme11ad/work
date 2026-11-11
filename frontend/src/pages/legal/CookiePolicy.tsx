@@ -18,9 +18,10 @@ export default function CookiePolicy() {
           <tr><td><code>scm_session</code></td><td>Strictly necessary, first party</td><td>Keeps you signed in. Page scripts can't read it.</td><td>14 days (24 hours for the demo)</td></tr>
           <tr><td><code>scm_consent</code></td><td>Strictly necessary, first party</td><td>Remembers your analytics choice, so we don't ask again on every page</td><td>6 months</td></tr>
           {a.enabled && (
-            <tr><td>{a.provider} script</td><td>Analytics, <b>only with your consent</b></td>
+            <tr><td>{a.provider} page counts</td><td>Analytics, <b>only with your consent</b></td>
               <td>Counts page visits. It sets no cookies and doesn't store your IP address or track you across sites.
-                It's loaded from {new URL(a.script_src).host}.</td><td>Not applicable (no cookie)</td></tr>
+                We don't load any script from {a.provider}: our own code sends the name of the page you opened (for example "pricing")
+                to {new URL(a.events_url).host}, and nothing else about the page.</td><td>Not applicable (no cookie)</td></tr>
           )}
         </tbody>
       </table>

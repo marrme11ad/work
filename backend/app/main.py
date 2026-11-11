@@ -19,15 +19,18 @@ from .accounts import users
 from .api import auth, planning, public, settings, signals
 from .config import MAX_IMPORT_MB, SCHEDULER_ENABLED, SESSION_COOKIE, site
 from .database import DATA_DIR
-from .security import credentials, rate_limiting, request_guards, storage, validation
+from .notifications import mailer
+from .security import credentials, log_safety, rate_limiting, request_guards, storage, validation
 
 logging.basicConfig(level=logging.INFO)
 storage.restrict_to_owner(DATA_DIR)  # first, before anything creates files in the data folder
 credentials.load()  # stops the server with a clear message if the secrets file is unsafe
+log_safety.protect_access_log()  # tokens in addresses never reach the access log
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_safety.protect_access_log()  # again here, in case the web server set its logging up after the line above
     users.init()
     if SCHEDULER_ENABLED:
         background.start()
@@ -77,6 +80,11 @@ async def invalid_input(request: Request, problem: validation.InvalidInput):
 @app.exception_handler(rate_limiting.TooManyAttempts)
 async def too_many_attempts(request: Request, problem: rate_limiting.TooManyAttempts):
     return JSONResponse({"detail": "Too many attempts. Please wait a few minutes and try again."}, status_code=429)
+
+
+@app.exception_handler(mailer.EmailNotSent)
+async def email_not_sent(request: Request, problem: mailer.EmailNotSent):
+    return JSONResponse({"detail": "We couldn't send the email right now. Please try again later."}, status_code=503)
 
 
 # ---------------------------------------------------------------- API
