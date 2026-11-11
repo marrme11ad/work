@@ -102,7 +102,8 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div className="grid kpis">
+      {/* On wide screens the key figures and the two cards below share one five-column grid, so their edges line up */}
+      <div className="grid kpis xl:grid-cols-5">
         <Kpi icon={growth >= 0 ? TrendingUp : TrendingDown} tone="var(--accent-2)" label="Revenue forecast, next 30 days"
              value={k.revenue_next_30} format={compactMoney}
              hint={<span className={growth >= 0 ? 'text-[var(--good-text)] font-semibold' : 'text-critical font-semibold'}>{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% <span className="font-normal text-muted-foreground">vs last 30 days</span></span>} />
@@ -116,8 +117,8 @@ export default function Dashboard() {
              format={n => (k.supplier_on_time == null ? pct(null) : `${Math.round(n)}%`)} hint="Average across all suppliers" />
       </div>
 
-      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <Card>
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
+        <Card className="xl:col-span-2">
           <CardHeader className="mb-2">
             <div>
               <CardTitle>Needs you today</CardTitle>
@@ -147,7 +148,7 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card>
+        <Card className="xl:col-span-3">
           <CardHeader className="mb-2 flex-wrap">
             <div>
               <CardTitle>Weekly revenue</CardTitle>

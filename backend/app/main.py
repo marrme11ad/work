@@ -107,4 +107,6 @@ if DIST.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def frontend(path: str):
-        return FileResponse(DIST / "index.html")
+        # The page is checked for a newer version on every visit, so a new build shows up straight away.
+        # The files it loads have a fingerprint in their names, so those can still be kept by the browser.
+        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
