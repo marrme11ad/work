@@ -1,10 +1,12 @@
 // Hash-based routing (#/inventory, #/legal/privacy ...), sign-in gating and page titles.
+// The website (/) and the app (/app/) have separate start addresses; lib/areas.ts says which page goes where.
 // Tokens from emailed links are taken out of the address as soon as a page opens (utils/linkToken.ts).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api/client'
 import type { Site, User } from './api/types'
 import CookieBanner from './components/CookieBanner'
 import AppShell from './layout/AppShell'
+import { addressFor, areaFor, currentArea, moveToOwnArea } from './lib/areas'
 import { NAV } from './layout/navigation'
 import PublicShell from './layout/PublicShell'
 import Assistant from './pages/app/Assistant'
@@ -28,9 +30,8 @@ import { analyticsAllowed, CONSENT_CHANGED } from './utils/cookieConsent'
 import { linkToken, takeLinkToken } from './utils/linkToken'
 import { DOT } from './utils/symbols'
 
-const APP_ROUTES = new Set(NAV.map(n => n.route))
-
-const SIGNED_OUT_ONLY = new Set(['', 'login', 'signup', 'forgot'])
+// Signed-in people who open these go to the app instead. The website's home page stays open to them.
+const SIGNED_OUT_ONLY = new Set(['login', 'signup', 'forgot'])
 
 function useHashRoute(): [string, Go] {
   const read = () => takeLinkToken(window.location.hash.replace(/^#\/?/, ''))
@@ -39,11 +40,18 @@ function useHashRoute(): [string, Go] {
   useEffect(() => {
     // Counting every address change makes the page draw again even when the route stays the same. That
     // happens when an emailed link is opened on the page it leads to: its token is not part of the route.
-    const onHash = () => { setRoute(read()); setAddressChanges(n => n + 1) }
+    const onHash = () => {
+      if (moveToOwnArea()) return // a link to the other part, for example the Terms from the app's footer
+      setRoute(read()); setAddressChanges(n => n + 1)
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
-  const go = useCallback<Go>(r => { window.location.hash = `/${r}` }, [])
+  const go = useCallback<Go>(r => {
+    const there = areaFor(r)
+    if (there === currentArea()) window.location.hash = `/${r}`
+    else window.location.assign(addressFor(r, there))
+  }, [])
   return [route, go]
 }
 
@@ -73,6 +81,7 @@ function useFocusOnRouteChange(route: string) {
 
 export default function App() {
   const [route, go] = useHashRoute()
+  const [area] = useState(currentArea)
   const [site, setSite] = useState<Site | null>(null)
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [dataVersion, setDataVersion] = useState(0)
@@ -93,14 +102,18 @@ export default function App() {
   }, [])
   useFocusOnRouteChange(route)
 
-  // Redirects: signed-in users skip the landing/sign-in pages; signed-out users can't open app pages.
+  // Redirects: signed-in users skip the sign-in pages; signed-out users can't open the app.
   useEffect(() => {
     if (user === undefined) return
-    if (user && SIGNED_OUT_ONLY.has(base)) go('dashboard')
-    else if (!user && APP_ROUTES.has(base)) go('login')
-  }, [user, base, go])
+    if (user && area === 'web' && SIGNED_OUT_ONLY.has(base)) go('dashboard')
+    else if (!user && area === 'app') go('login')
+  }, [user, area, base, go])
 
   useEffect(() => { if (site) document.title = titleFor(base, param, site.product_name) }, [base, param, site])
+
+  // "UI notes" (click a part of the page to ask Claude for a change): only while the app runs on this computer.
+  // The server decides (backend/app/api/ui_notes.py); the tool's code is never loaded otherwise.
+  useEffect(() => { if (site?.ui_notes) import('./dev/mountUiNotes').then(m => m.mountUiNotes()) }, [site])
 
   // Count the page view, by name only and only for visitors who agreed (utils/analytics.ts)
   const page = pageName(route)
@@ -148,9 +161,10 @@ export default function App() {
   return (
     <AppContext.Provider value={ctx}>
       <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to main content</a>
-      {user
-        ? <AppShell base={base} user={user} dataVersion={dataVersion} page={publicPage ?? appPage} />
-        : <PublicShell page={publicPage ?? <Home />} />}
+      {area === 'app'
+        ? (user ? <AppShell base={base} user={user} dataVersion={dataVersion} page={appPage} />
+                : <div className="empty" role="status">Opening sign-in&hellip;</div>)
+        : <PublicShell page={publicPage ?? <Home />} fullBleed={!publicPage} />}
       <CookieBanner />
     </AppContext.Provider>
   )

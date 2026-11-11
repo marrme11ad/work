@@ -11,6 +11,8 @@ secrets.env
 backend/.venv/
 frontend/node_modules/
 frontend/dist/
+frontend/ui-notes.json
+frontend/ui-notes.json.tmp
 __pycache__/
 *.pyc
 .ruff_cache/

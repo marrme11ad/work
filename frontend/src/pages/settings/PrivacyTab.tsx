@@ -7,14 +7,14 @@ import { can } from '../../state/permissions'
 import { download } from '../../utils/download'
 
 export default function PrivacyTab() {
-  const { user, go, refreshUser } = useApp()
+  const { user } = useApp()
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const exportMine = async () => download('my-personal-data.json', await api.get('/account/export'))
   const remove = async (e: FormEvent) => {
     e.preventDefault(); setError(null)
-    try { await api.post('/account/delete', { password }); await refreshUser(); go('') }
+    try { await api.post('/account/delete', { password }); window.location.assign('/') /* signed out now: back to the website's home page */ }
     catch (err) { setError((err as Error).message) }
   }
   return (

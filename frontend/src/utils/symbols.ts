@@ -16,15 +16,9 @@ export const MINUS = '\u2212'
 export const UP = '\u25B2'
 export const DOWN = '\u25BC'
 
-/** Icons. They are ordinary text characters drawn in the system font, so there is no icon file to license or load. */
+/** Small status markers inside badges. They are ordinary text characters, so there is no icon file to load.
+ * Page and navigation icons come from Lucide (lucide-react). */
 export const ICON = {
-  dashboard: '\u25E7',     // square with the left half filled
-  inventory: '\u25A6',     // square with a grid
-  signals: '\u25CE',       // bullseye
-  forecasts: '\u2197',     // arrow pointing up and to the right
-  suppliers: '\u2691',     // flag
-  orders: '\u2630',        // three horizontal lines
-  settings: '\u2699',      // gear
   pencil: '\u270E',
   arrowRight: '\u2192',
   check: '\u2713',

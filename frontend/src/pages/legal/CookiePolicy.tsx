@@ -17,6 +17,9 @@ export default function CookiePolicy() {
         <tbody>
           <tr><td><code>scm_session</code></td><td>Strictly necessary, first party</td><td>Keeps you signed in. Page scripts can't read it.</td><td>14 days (24 hours for the demo)</td></tr>
           <tr><td><code>scm_consent</code></td><td>Strictly necessary, first party</td><td>Remembers your analytics choice, so we don't ask again on every page</td><td>6 months</td></tr>
+          <tr><td><code>scm_theme</code></td><td>Preference you set, first party. Kept in your browser's local storage, not a cookie</td>
+            <td>Remembers the light or dark theme, only if you pick one with the theme switch. It is never sent to us.</td>
+            <td>Until you pick "Same as my device" or clear this site's data</td></tr>
           {a.enabled && (
             <tr><td>{a.provider} page counts</td><td>Analytics, <b>only with your consent</b></td>
               <td>Counts page visits. It sets no cookies and doesn't store your IP address or track you across sites.

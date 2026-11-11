@@ -104,4 +104,6 @@ export interface Site {
   billing: { currency: string; money_back_days: number; tax_note: string; plans: Plan[] }
   analytics: { enabled: boolean; provider: string; domain: string; events_url: string; privacy_url: string }
   signals_ai: boolean; demo_enabled: boolean
+  /** True only while the app runs on this computer: shows the development-only UI notes tool */
+  ui_notes?: boolean
 }

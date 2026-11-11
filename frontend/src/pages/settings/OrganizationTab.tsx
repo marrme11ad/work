@@ -6,7 +6,7 @@ import { useApp } from '../../state/appContext'
 import { download } from '../../utils/download'
 
 export default function OrganizationTab() {
-  const { user, go, refreshUser } = useApp()
+  const { user } = useApp()
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -14,7 +14,7 @@ export default function OrganizationTab() {
   const exportOrg = async () => download('organization-data.json', await api.get('/org/export'))
   const remove = async (e: FormEvent) => {
     e.preventDefault(); setErr(null)
-    try { await api.post('/org/delete', { password, confirm_name: name }); await refreshUser(); go('') }
+    try { await api.post('/org/delete', { password, confirm_name: name }); window.location.assign('/') /* signed out now: back to the website's home page */ }
     catch (e2) { setErr((e2 as Error).message) }
   }
   return (

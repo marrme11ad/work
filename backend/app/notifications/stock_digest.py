@@ -77,7 +77,7 @@ def send_digest(user: dict, force: bool = False) -> bool:
             f"Overdue purchase orders: {len(digest['overdue'])}\n"
             f"Suggested orders total: ${digest['order_value']:,.0f}\n\nMost urgent:\n"
             + "\n".join(lines)
-            + f"\n\nReview and create purchase orders: {url}/#/orders"
+            + f"\n\nReview and create purchase orders: {url}/app/#/orders"
         )
         cells = "".join(
             f"<tr><td style='padding:4px 8px'>{html.escape(r['name'])} <span style='color:#555'>{html.escape(r['sku'])}</span></td>"
@@ -94,7 +94,7 @@ def send_digest(user: dict, force: bool = False) -> bool:
             f"<th style='text-align:left;padding:4px 8px'>Product</th><th style='text-align:left;padding:4px 8px'>Location</th>"
             f"<th style='text-align:left;padding:4px 8px'>Status</th><th style='padding:4px 8px'>On hand</th>"
             f"<th style='padding:4px 8px'>Suggested order</th></tr></thead><tbody>{cells}</tbody></table>"
-            f"<p><a href='{url}/#/orders'>Review suggested orders (${digest['order_value']:,.0f})</a></p>"
+            f"<p><a href='{url}/app/#/orders'>Review suggested orders (${digest['order_value']:,.0f})</a></p>"
         )
         if digest["signals"]:
             subject += f", {len(digest['signals'])} market signal{'' if len(digest['signals']) == 1 else 's'}"
@@ -102,7 +102,7 @@ def send_digest(user: dict, force: bool = False) -> bool:
         text += (
             "\n\nMarket & location signals:\n"
             + "\n".join(f"- {s['title']} ({s['severity']}): {s['summary']}" for s in digest["signals"])
-            + f"\nReview and apply suggestions: {url}/#/signals"
+            + f"\nReview and apply suggestions: {url}/app/#/signals"
         )
         body += (
             "<h3 style='font-size:15px;margin-top:20px'>Market &amp; location signals</h3><ul style='padding-left:18px'>"
@@ -111,7 +111,7 @@ def send_digest(user: dict, force: bool = False) -> bool:
                 f"<span style='color:#555'>({html.escape(s['severity'])})</span><br>{html.escape(s['summary'])}</li>"
                 for s in digest["signals"]
             )
-            + f"</ul><p><a href='{url}/#/signals'>Review and apply suggestions</a></p>"
+            + f"</ul><p><a href='{url}/app/#/signals'>Review and apply suggestions</a></p>"
         )
     mailer.send(user["email"], subject, text, body, reason=REASON, unsubscribe_token=user["unsubscribe_token"])
     return True

@@ -29,6 +29,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Open http://localhost:8000 and create an account. New organizations start with sample data.
 
+The website and the app have separate start addresses:
+
+| Address | What opens |
+| --- | --- |
+| http://localhost:8000/ | The website: home page, pricing, sign-in, legal pages, and the pages emailed links open (password reset, invitations ...) |
+| http://localhost:8000/app/ | The app: dashboard and every page that needs sign-in. Signed out, it sends you to sign-in |
+
+Signing in takes you to the app; signed in, the website shows an **Open the app** button. Old links to app pages,
+such as `/#/signals`, still work: they move to `/app/#/signals`. The same addresses work on port 5173.
+
 Creating an account takes two steps: you enter your company, name and email address, and the app emails
 a link where you choose your password. On your own computer no mail server is set, so the email is saved
 to a file instead. Print its link with:
@@ -47,6 +57,31 @@ cd frontend && npm install && npm run dev
 ```
 
 Run `npm run build` in `frontend/` to refresh the version the backend serves on port 8000.
+
+## Ask for UI changes by clicking
+
+While the app runs on your own computer, two buttons float in the bottom-left corner of every page. That
+works both in the built app at http://localhost:8000 and in the live-reload version at http://localhost:5173
+(`cd frontend && npm run dev`, or the **frontend-live** preview in the Claude app), in any browser:
+
+1. **Mark something**, then click any part of the page (Esc cancels). A small form opens: tick one or more quick
+   choices ("I don't like it", "Too big", "Colour", "Remove it"...) and/or write what you'd like instead.
+2. Then press one of:
+   - **Send to Claude**: Claude makes the change straight away, as long as a Claude chat is open and watching
+     for notes (ask it to "watch my UI notes"). The note shows a spinner in **Notes** and turns into a green tick
+     with a short description of the change when it's done.
+   - **Save for later**: collect notes as you go, then type `/ui-notes` in the Claude chat to have all open
+     notes applied at once.
+   - **Copy text instead**: copies a ready-made message to paste into the chat. Where the clipboard is blocked
+     (as in the Claude app's browser pane), the text is shown so you can copy it by hand.
+
+   You don't have to pick a quick choice or write anything: an empty note means "I don't like it, please improve it".
+
+**Notes** lists everything you've marked, with a delete button and **Copy open notes**. Notes are kept in
+`frontend/ui-notes.json` on your computer only (Git ignores it), through `backend/app/api/ui_notes.py`. The server
+offers the tool only while the site's public address is this computer and only to requests from this computer,
+so a real deployment never shows it: the tool's code is a separate file in the build that customers' browsers
+never load.
 
 ## Test it
 
@@ -154,6 +189,7 @@ backend/
       settings.py          account, team, billing, data import, export, deletion
       public.py            site settings, privacy requests, unsubscribe, cookie consent, Stripe webhook
       signals.py           signals, adjustments, location places
+      ui_notes.py          development only: storage for the click-to-change UI notes tool
       dependencies.py      signed-in user, role checks, session cookie
     accounts/
       users.py             organizations, users, sessions, one-time links, team rules, consents (central app.db)
@@ -189,15 +225,22 @@ frontend/src/
   App.tsx                  routing, sign-in gating, page titles, focus management, page-view counting
   api/                     HTTP client and data types
   state/                   app context and role permissions
-  hooks/                   data loading, theme colours
+  hooks/                   data loading, chart colours for the current theme
+  lib/                     theme switching (theme.ts), the cn() class-name helper (utils.ts), and which pages
+                           belong to the website (/) or the app (/app/) (areas.ts)
   utils/                   formatting, labels, named symbols (symbols.ts), link checks (safeLinks.ts), cookie consent,
                            emailed-link tokens (linkToken.ts), first-party page counts (analytics.ts)
-  components/              shared building blocks (badges, chart frame, form fields, cookie banner...)
-  layout/                  signed-in and public page frames, navigation
+  components/              shared building blocks (badges, chart frame, form fields, logo, theme switch, cookie banner...)
+  components/ui/           shadcn/ui-style primitives (button, card)
+  layout/                  signed-in and public page frames, navigation, phone tab bar, tables-to-cards on phones
+  styles.css               the design system: Tailwind CSS, colour tokens for light and dark, component classes
   pages/app/               dashboard, inventory, signals, forecasts, suppliers, purchase orders, assistant
   pages/settings/          settings page and one file per tab
   pages/public/            landing, pricing, sign-in and sign-up, privacy requests, unsubscribe
   pages/legal/             one file per legal page
+  dev/                     development-only "UI notes" tool (click a part of the page to ask for a change)
+frontend/dev/watch_ui_notes.py  lets a Claude chat pick up notes sent with "Send to Claude"
+.claude/skills/ui-notes/   the /ui-notes command: Claude applies the saved notes
 .github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor
 .gitattributes, .gitignore line endings under Git, and what must never be committed
@@ -213,6 +256,7 @@ THIRD_PARTY_NOTICES.md     dependency licences and external services
 
 - **Names.** Files and folders use lower-case words with underscores in Python (`data_import.py`) and the usual React style in the frontend (`BillingTab.tsx` for components, `safeLinks.ts` for helpers). No spaces or special characters in any file or folder name.
 - **Plain text source.** Source files contain only ASCII characters, so they copy safely between editors and operating systems. Symbols shown in the interface have names in `frontend/src/utils/symbols.ts`, are written as HTML entities in markup (`&middot;`), and as named escapes in Python (`"\N{EN DASH}"`). `.editorconfig` sets UTF-8 and Unix line endings.
+- **Styling.** Use Tailwind utilities (`flex gap-2 text-muted-foreground`) or the component classes in `frontend/src/styles.css` (`btn primary`, `card`, `badge`). Colours always come from the tokens at the top of `styles.css` (`--accent`, `--surface`...; in Tailwind `bg-primary`, `bg-card`, `text-muted-foreground`), never a fixed colour, so light and dark both work. To add a ready-made component, run `npx shadcn@latest add <name>` in `frontend/` (free; `components.json` is set up). Tables with a header row turn into cards on phones automatically.
 - **Database queries.** Write every statement as fixed text with `?` or `:name` placeholders. Never build SQL with f-strings, `+` or `.format()`; a test fails if you do.
 - **Calling other services.** Go through `security/outbound_http.py` and add the host to its allow-list. Do not use `urllib` or `requests` directly.
 - **Secrets.** Add the name to `KNOWN_SECRETS` in `security/credentials.py` and read it with `credentials.get(...)`. Never read keys with `os.environ` and never write them to a file in the project.

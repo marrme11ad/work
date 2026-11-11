@@ -1,6 +1,7 @@
 // Supplier scorecards and supplier detail.
 import type { Supplier } from '../../api/types'
 import { PoBadge } from '../../components/Badges'
+import { tone } from '../../lib/utils'
 import { LinkRow } from '../../components/LinkRow'
 import { Loading } from '../../components/Loading'
 import { useApi } from '../../hooks/useApi'
@@ -42,7 +43,7 @@ function Detail({ id }: { id: number }) {
         <div className="card" style={{ marginBottom: 16 }}>
           <h2>Risk flags</h2>
           {data.risks.map(r => <div key={r} className="t-row" style={{ marginBottom: 4 }}>
-            <span className="badge"><span className="dot" style={{ background: 'var(--critical)' }} aria-hidden="true">!</span>{r}</span></div>)}
+            <span className="badge" style={tone('var(--critical)')}><span className="dot" aria-hidden="true">!</span>{r}</span></div>)}
         </div>
       )}
       <div className="grid two-col">

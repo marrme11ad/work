@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Product, SupplierOption } from '../../api/types'
 import { StatusBadge } from '../../components/Badges'
+import { tone } from '../../lib/utils'
 import { ChartFrame } from '../../components/ChartFrame'
 import { LinkRow } from '../../components/LinkRow'
 import { Loading } from '../../components/Loading'
@@ -187,7 +188,7 @@ export default function Forecast({ productId }: { productId: number | null }) {
                   <td className="num">{pct(s.on_time_rate)}</td>
                   <td className="num">{s.supplier_score}</td>
                   <td className="num"><b>{s.value_score}</b></td>
-                  <td>{s.recommended && <span className="badge"><span className="dot" style={{ background: 'var(--good)' }} aria-hidden="true">&#x2713;</span>Recommended</span>}</td>
+                  <td>{s.recommended && <span className="badge" style={tone('var(--good)')}><span className="dot" aria-hidden="true">&#x2713;</span>Recommended</span>}</td>
                 </LinkRow>
               ))}
             </tbody>
