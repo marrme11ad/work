@@ -48,6 +48,23 @@ cd frontend && npm install && npm run dev
 
 Run `npm run build` in `frontend/` to refresh the version the backend serves on port 8000.
 
+## Ask for UI changes by clicking
+
+While the frontend runs in development mode (`cd frontend && npm run dev`, or the **frontend-live** preview in the
+Claude app), two buttons float in the bottom-left corner of every page:
+
+1. **Mark something**, then click any part of the page (Esc cancels). A small form opens: tick one or more quick
+   choices ("I don't like it", "Too big", "Colour", "Remove it"...) and/or write what you'd like instead.
+2. Then either:
+   - **Save note** to collect it for later. When you're ready, type `/ui-notes` in the Claude chat: Claude applies
+     every open note, checks the result and ticks the notes off in the **Notes** panel; or
+   - **Copy request** to copy a ready-made message about that element, and paste it into the chat to have it
+     changed straight away.
+
+**Notes** lists everything you've marked, with a delete button and **Copy open notes**. Notes are kept in
+`frontend/ui-notes.json` on your computer only (Git ignores it). The tool is left out of `npm run build`, so
+customers never see it.
+
 ## Test it
 
 ```bash
@@ -201,6 +218,9 @@ frontend/src/
   pages/settings/          settings page and one file per tab
   pages/public/            landing, pricing, sign-in and sign-up, privacy requests, unsubscribe
   pages/legal/             one file per legal page
+  dev/                     development-only "UI notes" tool (click a part of the page to ask for a change)
+frontend/dev/uiNotesPlugin.ts   dev-server endpoint that keeps those notes in frontend/ui-notes.json
+.claude/skills/ui-notes/   the /ui-notes command: Claude applies the saved notes
 .github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor
 .gitattributes, .gitignore line endings under Git, and what must never be committed
