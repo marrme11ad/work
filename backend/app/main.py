@@ -1,0 +1,102 @@
+"""Application entry point: request protections, API routers, background jobs and the built frontend.
+
+Run with:  uvicorn app.main:app --port 8000
+
+The protections themselves live in the security/ package. This file only switches them on, in one
+place, so it is easy to see what every request passes through.
+"""
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import background
+from .accounts import users
+from .api import auth, planning, public, settings, signals
+from .config import MAX_IMPORT_MB, SCHEDULER_ENABLED, SESSION_COOKIE, site
+from .database import DATA_DIR
+from .security import credentials, rate_limiting, request_guards, storage, validation
+
+logging.basicConfig(level=logging.INFO)
+storage.restrict_to_owner(DATA_DIR)  # first, before anything creates files in the data folder
+credentials.load()  # stops the server with a clear message if the secrets file is unsafe
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    users.init()
+    if SCHEDULER_ENABLED:
+        background.start()
+    yield
+
+
+# The interactive API documentation and schema are switched off: the public doesn't need a map of the API
+app = FastAPI(
+    title=site()["product_name"], version="2.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+)
+
+
+# ---------------------------------------------------------------- protections on every request
+
+
+@app.middleware("http")
+async def guard_request(request: Request, call_next):
+    """Refuse forged requests, then add the browser security headers to whatever is sent back."""
+    problem = request_guards.forgery_problem(request)
+    if problem:
+        response = JSONResponse({"detail": problem}, status_code=403)
+    else:
+        response = await call_next(request)
+    request_guards.add_security_headers(request, response)
+    return response
+
+
+def _may_upload_data(scope: dict) -> bool:
+    """Only a signed-in admin of a real organization (not a demo) may send a large data file."""
+    token = Request(scope).cookies.get(SESSION_COOKIE)
+    user = users.user_for_session(token) if token else None
+    return bool(user and user["role"] == "admin" and not user["is_demo"])
+
+
+app.add_middleware(
+    request_guards.RequestSizeLimit,
+    may_upload=_may_upload_data,
+    large_upload_paths={"/api/import": MAX_IMPORT_MB * 1024 * 1024},
+)
+
+
+@app.exception_handler(validation.InvalidInput)
+async def invalid_input(request: Request, problem: validation.InvalidInput):
+    return JSONResponse({"detail": str(problem)}, status_code=422)
+
+
+@app.exception_handler(rate_limiting.TooManyAttempts)
+async def too_many_attempts(request: Request, problem: rate_limiting.TooManyAttempts):
+    return JSONResponse({"detail": "Too many attempts. Please wait a few minutes and try again."}, status_code=429)
+
+
+# ---------------------------------------------------------------- API
+
+for module in (planning, auth, settings, public, signals):
+    app.include_router(module.router)
+
+
+@app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+def api_not_found(path: str):
+    raise HTTPException(404, "Not found")
+
+
+# ---------------------------------------------------------------- frontend
+# The built React app (frontend/dist): static assets, and index.html for every other path.
+# No other file on the server can be reached through these routes.
+DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if DIST.exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        return FileResponse(DIST / "index.html")

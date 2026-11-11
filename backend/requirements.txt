@@ -1,0 +1,6 @@
+# Runtime dependencies (audited: see THIRD_PARTY_NOTICES.md). Pinned to the versions tested.
+anthropic==2.3.0
+defusedxml==0.7.1
+fastapi==0.143.2
+uvicorn[standard]==0.54.0
+openpyxl==3.1.5

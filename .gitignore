@@ -1,0 +1,21 @@
+# Customer data, saved emails and secrets must never be committed or shared.
+# Secrets normally live outside the project (see SECURITY.md); these lines are a safety net.
+backend/data/
+.env
+*.env
+secrets.env
+*.pem
+*.key
+
+# Dependencies and build output: recreated with "pip install" and "npm install" / "npm run build"
+backend/.venv/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+
+# Leftovers from tools and operating systems
+*.log
+*.importing
+.DS_Store
+Thumbs.db

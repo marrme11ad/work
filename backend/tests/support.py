@@ -1,0 +1,118 @@
+"""Test helpers: call the application directly (no network server) and reset shared state between tests."""
+
+import asyncio
+import json
+from dataclasses import dataclass, field
+
+OWN_PAGE = {"X-Requested-With": "fetch"}  # the header our own pages add to every request
+
+
+@dataclass
+class Reply:
+    status: int
+    headers: dict[str, str]
+    body: bytes
+    cookies: dict[str, str] = field(default_factory=dict)
+
+    def json(self):
+        return json.loads(self.body)
+
+
+async def _run(app, scope: dict, chunks: list[bytes]) -> Reply:
+    pending = list(chunks) or [b""]
+    sent = []
+
+    async def receive():
+        if pending:
+            chunk = pending.pop(0)
+            return {"type": "http.request", "body": chunk, "more_body": bool(pending)}
+        await asyncio.sleep(3600)  # the "browser" stays connected until the reply is complete
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    await app(scope, receive, send)
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    headers, cookies = {}, {}
+    for name, value in start["headers"]:
+        name, value = name.decode().lower(), value.decode()
+        if name == "set-cookie":
+            cookie_name, _, rest = value.partition("=")
+            cookies[cookie_name] = rest.split(";")[0]
+        headers[name] = value
+    body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return Reply(start["status"], headers, body, cookies)
+
+
+def call(
+    method: str,
+    path: str,
+    *,
+    headers: dict | None = None,
+    json_body=None,
+    body: bytes | None = None,
+    chunks: list[bytes] | None = None,
+    cookies: dict | None = None,
+    client: str = "203.0.113.10",
+) -> Reply:
+    """Send one request to the application. `chunks` sends a body in pieces without declaring its length."""
+    from app.main import app
+
+    path, _, query = path.partition("?")
+    all_headers = {"host": "testserver", **{k.lower(): v for k, v in (headers or {}).items()}}
+    if json_body is not None:
+        body = json.dumps(json_body).encode()
+        all_headers.setdefault("content-type", "application/json")
+    if body is not None:
+        all_headers["content-length"] = str(len(body))
+    if cookies:
+        all_headers["cookie"] = "; ".join(f"{k}={v}" for k, v in cookies.items())
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": method,
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": query.encode(),
+        "root_path": "",
+        "headers": [(k.encode(), v.encode()) for k, v in all_headers.items()],
+        "client": (client, 50000),
+        "server": ("testserver", 80),
+    }
+    return asyncio.run(_run(app, scope, chunks if chunks is not None else [body or b""]))
+
+
+def fresh_state() -> None:
+    """Start a test from a clean slate: no accounts, no organization data and no rate limit used up."""
+    from app.accounts import users
+    from app.database import DATA_DIR
+    from app.security import rate_limiting
+
+    users.init()
+    with users.conn() as c:
+        c.execute("DELETE FROM organizations")  # also deletes users, sessions and tokens
+        c.execute("DELETE FROM consents")
+        c.execute("DELETE FROM privacy_requests")
+        c.execute("DELETE FROM stripe_events")
+    for database_file in (DATA_DIR / "orgs").glob("*.db"):
+        database_file.unlink()
+    for limiter in vars(rate_limiting).values():
+        if isinstance(limiter, rate_limiting.RateLimiter):
+            limiter.reset()
+
+
+def sign_up(email: str = "owner@example.com", password: str = "Correct-Horse-9", company: str = "Test Company") -> dict:
+    """Create an account and return its session cookie."""
+    reply = call(
+        "POST",
+        "/api/auth/signup",
+        headers=OWN_PAGE,
+        json_body=dict(
+            company=company, name="Test Owner", email=email, password=password, accept_terms=True, confirm_age=True
+        ),
+    )
+    assert reply.status == 200, reply.body
+    return reply.cookies

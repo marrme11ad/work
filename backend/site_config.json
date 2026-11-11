@@ -1,0 +1,84 @@
+{
+  "_readme": "Edit this file to set your business details, prices and policies. Values marked [FILL IN] must be replaced before you launch. Set legal_reviewed to true only after a lawyer has reviewed the legal pages, and prices_are_examples to false once the plans below are your real prices.",
+
+  "product_name": "Supply Chain AI",
+  "public_url": "http://localhost:8000",
+  "legal_reviewed": false,
+  "prices_are_examples": true,
+
+  "business": {
+    "legal_name": "[FILL IN: Company legal name, e.g. Example Ltd]",
+    "address": "[FILL IN: Registered business address]",
+    "country": "[FILL IN: Country of incorporation]",
+    "company_number": "[FILL IN: Company registration number]",
+    "vat_number": "[FILL IN or remove: VAT / tax ID]",
+    "support_email": "[FILL IN: support@yourdomain.com]",
+    "privacy_email": "[FILL IN: privacy@yourdomain.com]",
+    "phone": "",
+    "eu_representative": "[FILL IN if you are outside the EU and serve EU customers: GDPR Art. 27 representative]",
+    "uk_representative": "[FILL IN if you are outside the UK and serve UK customers: UK GDPR representative]",
+    "governing_law": "[FILL IN: e.g. the laws of the State of Delaware, USA]",
+    "hosting_provider": "[FILL IN: hosting provider and region, e.g. AWS, eu-west-1]",
+    "email_provider": "[FILL IN: email delivery provider, e.g. Postmark]"
+  },
+
+  "legal_versions": {
+    "terms": "2026-11-03",
+    "privacy": "2026-11-03",
+    "cookies": "2026-11-03",
+    "refund": "2026-11-03",
+    "dpa": "2026-11-03"
+  },
+
+  "min_age": 18,
+
+  "billing": {
+    "currency": "USD",
+    "money_back_days": 14,
+    "tax_note": "Prices exclude sales tax and VAT. Any tax that applies is calculated from your billing address and shown before you pay.",
+    "stripe": {
+      "_readme": "The two Stripe secrets are never written in this file. Store them with: python -m app.security.credentials set STRIPE_SECRET_KEY (and STRIPE_WEBHOOK_SECRET). Set a Stripe price ID for every plan below (or STRIPE_PRICE_<PLAN>_<INTERVAL> environment variables, e.g. STRIPE_PRICE_STARTER_MONTHLY). automatic_tax needs Stripe Tax activated in your Stripe dashboard; if you turn it off, update tax_note above.",
+      "automatic_tax": true
+    },
+    "plans": [
+      {
+        "id": "starter",
+        "name": "Starter",
+        "monthly": 49,
+        "yearly": 490,
+        "stripe_price_monthly": "",
+        "stripe_price_yearly": "",
+        "description": "For one location getting started.",
+        "limits": ["Up to 3 users", "Up to 500 products", "1 location", "Daily email alerts"]
+      },
+      {
+        "id": "growth",
+        "name": "Growth",
+        "monthly": 149,
+        "yearly": 1490,
+        "stripe_price_monthly": "",
+        "stripe_price_yearly": "",
+        "description": "For growing retail and distribution networks.",
+        "limits": ["Up to 10 users", "Up to 5,000 products", "Up to 5 locations", "Daily email alerts", "CSV & Excel import"]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "monthly": 399,
+        "yearly": 3990,
+        "stripe_price_monthly": "",
+        "stripe_price_yearly": "",
+        "description": "For multi-warehouse operations.",
+        "limits": ["Unlimited users", "Up to 50,000 products", "Unlimited locations", "Daily email alerts", "CSV & Excel import", "Priority email support"]
+      }
+    ]
+  },
+
+  "analytics": {
+    "enabled": true,
+    "provider": "Plausible Analytics",
+    "domain": "",
+    "events_url": "https://plausible.io/api/event",
+    "privacy_url": "https://plausible.io/data-policy"
+  }
+}

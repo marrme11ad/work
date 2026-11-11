@@ -1,0 +1,63 @@
+{
+  // Terminal > Run Task... (or Cmd+Shift+B for "Run app (live reload)").
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run app (live reload)",
+      "detail": "Backend on :8000 (restarts when Python changes) + frontend on :5173 (updates instantly), and opens the browser",
+      "dependsOn": ["Backend (auto-reload)", "Frontend (live reload)"],
+      "dependsOrder": "parallel",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Backend (auto-reload)",
+      "type": "shell",
+      "command": "${workspaceFolder}/backend/.venv/bin/uvicorn app.main:app --app-dir backend --port 8000 --reload --reload-dir backend/app",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "presentation": { "group": "app", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "uvicorn",
+        "pattern": { "regexp": "^(ERROR):\\s+(.*)$", "severity": 1, "message": 2 },
+        "background": { "activatesBeforeExit": true, "beginsPattern": "Will watch for changes", "endsPattern": "Application startup complete" }
+      }
+    },
+    {
+      "label": "Frontend (live reload)",
+      "type": "shell",
+      "command": "npm run dev -- --open",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "presentation": { "group": "app", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^(error|Error):?\\s+(.*)$", "severity": 1, "message": 2 },
+        "background": { "activatesBeforeExit": true, "beginsPattern": "VITE", "endsPattern": "ready in" }
+      }
+    },
+    {
+      "label": "Build frontend (the version the backend serves on :8000)",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Run backend tests",
+      "detail": "Security and behaviour tests. They use a throw-away data folder and never call outside services.",
+      "type": "shell",
+      "command": "${workspaceFolder}/backend/.venv/bin/python -m unittest",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Install dependencies (first time)",
+      "type": "shell",
+      "command": "cd backend && ([ -d .venv ] || python3 -m venv .venv) && .venv/bin/pip install -r requirements.txt && cd ../frontend && npm install",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

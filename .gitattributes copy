@@ -1,0 +1,8 @@
+# Keeps line endings the same on Windows, macOS and Linux once the project is under Git.
+* text=auto eol=lf
+
+*.db binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.xlsx binary

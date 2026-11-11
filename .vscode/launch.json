@@ -1,0 +1,31 @@
+{
+  // Run and Debug panel (Cmd+Shift+D). "Full app: debug" stops at breakpoints in Python and in the React code.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: debug (auto-reload)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--app-dir", "backend", "--port", "8000", "--reload", "--reload-dir", "backend/app"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "justMyCode": true
+    },
+    {
+      "name": "Frontend: debug in Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "Frontend (live reload)"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full app: debug",
+      "configurations": ["Backend: debug (auto-reload)", "Frontend: debug in Chrome"],
+      "stopAll": true
+    }
+  ]
+}

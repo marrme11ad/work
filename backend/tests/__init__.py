@@ -1,0 +1,31 @@
+"""Security and behaviour tests. Run them from the backend folder:
+
+    .venv/bin/python -m unittest
+
+They use a throw-away data folder and secrets file created here, never the real ones, and they never
+contact another service: outbound requests are replaced with stand-ins inside each test.
+"""
+
+import atexit
+import os
+import shutil
+import tempfile
+
+_workspace = tempfile.mkdtemp(prefix="supply-chain-ai-tests-")
+atexit.register(shutil.rmtree, _workspace, ignore_errors=True)
+
+os.environ["SCM_DATA_DIR"] = os.path.join(_workspace, "data")
+os.environ["SCM_SECRETS_FILE"] = os.path.join(_workspace, "secrets.env")
+os.environ["SCM_DISABLE_SCHEDULER"] = "1"
+os.environ["SCM_DISABLE_SIGNALS"] = "1"
+for _name in (
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "ANTHROPIC_API_KEY",
+    "OPEN_METEO_API_KEY",
+    "SMTP_PASSWORD",
+    "SMTP_HOST",
+    "PUBLIC_URL",
+):
+    os.environ.pop(_name, None)
+    os.environ.pop(f"{_name}_FILE", None)
