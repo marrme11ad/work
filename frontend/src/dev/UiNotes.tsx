@@ -1,7 +1,8 @@
-// Development only (loaded by main.tsx under "npm run dev"; never part of the production build).
+// Local development only. App.tsx loads this file only when the server says the tool is allowed: the site runs
+// on this computer and the request came from this computer (backend/app/api/ui_notes.py). Customers never load it.
 //
 // "UI notes": click the floating button, then click any part of the page you want changed. Either
-//  - Send to Claude: saved in frontend/ui-notes.json (through dev/uiNotesPlugin.ts) marked "send"; while a
+//  - Send to Claude: saved in frontend/ui-notes.json (through /api/dev/ui-notes) marked "send"; while a
 //    Claude chat is watching that file, Claude picks it up within seconds and makes the change, or
 //  - Save for later: saved the same way; type /ui-notes to Claude to apply every open note at once.
 // Either way Claude marks the note done, which the Notes panel shows. "Copy text" is there as a fallback.
@@ -19,7 +20,9 @@ export interface UiNote {
 
 const QUICK = ["I don't like it", 'Too big', 'Too small', 'Colour', 'Spacing', 'Alignment', 'Wording', 'Remove it', 'Make it stand out']
 const ROOT_ID = 'ui-notes-root'
-const HEADERS = { 'X-UI-Notes': '1', 'Content-Type': 'application/json' }
+const NOTES_URL = '/api/dev/ui-notes'
+// X-Requested-With is the header the server's forged-request check expects from our own pages
+const HEADERS = { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3)}...` : s)
 const squash = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
@@ -82,12 +85,12 @@ function asRequest(n: Pick<UiNote, 'route' | 'viewport' | 'theme' | 'element' | 
 }
 
 async function load(): Promise<UiNote[]> {
-  const r = await fetch('/__ui-notes', { headers: HEADERS })
+  const r = await fetch(NOTES_URL, { headers: HEADERS })
   return r.ok ? r.json() : []
 }
 async function save(notes: UiNote[]): Promise<UiNote[]> {
-  const r = await fetch('/__ui-notes', { method: 'PUT', headers: HEADERS, body: JSON.stringify(notes) })
-  if (!r.ok) throw new Error('Could not save the note (is "npm run dev" running?)')
+  const r = await fetch(NOTES_URL, { method: 'PUT', headers: HEADERS, body: JSON.stringify(notes) })
+  if (!r.ok) throw new Error('Could not save the note: is the backend running on this computer?')
   return r.json()
 }
 

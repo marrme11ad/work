@@ -102,6 +102,10 @@ export default function App() {
 
   useEffect(() => { if (site) document.title = titleFor(base, param, site.product_name) }, [base, param, site])
 
+  // "UI notes" (click a part of the page to ask Claude for a change): only while the app runs on this computer.
+  // The server decides (backend/app/api/ui_notes.py); the tool's code is never loaded otherwise.
+  useEffect(() => { if (site?.ui_notes) import('./dev/mountUiNotes').then(m => m.mountUiNotes()) }, [site])
+
   // Count the page view, by name only and only for visitors who agreed (utils/analytics.ts)
   const page = pageName(route)
   useEffect(() => {

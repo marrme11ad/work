@@ -50,8 +50,9 @@ Run `npm run build` in `frontend/` to refresh the version the backend serves on 
 
 ## Ask for UI changes by clicking
 
-While the frontend runs in development mode (`cd frontend && npm run dev`, or the **frontend-live** preview in the
-Claude app), two buttons float in the bottom-left corner of every page:
+While the app runs on your own computer, two buttons float in the bottom-left corner of every page. That
+works both in the built app at http://localhost:8000 and in the live-reload version at http://localhost:5173
+(`cd frontend && npm run dev`, or the **frontend-live** preview in the Claude app), in any browser:
 
 1. **Mark something**, then click any part of the page (Esc cancels). A small form opens: tick one or more quick
    choices ("I don't like it", "Too big", "Colour", "Remove it"...) and/or write what you'd like instead.
@@ -67,8 +68,10 @@ Claude app), two buttons float in the bottom-left corner of every page:
    You don't have to pick a quick choice or write anything: an empty note means "I don't like it, please improve it".
 
 **Notes** lists everything you've marked, with a delete button and **Copy open notes**. Notes are kept in
-`frontend/ui-notes.json` on your computer only (Git ignores it). The tool is left out of `npm run build`, so
-customers never see it.
+`frontend/ui-notes.json` on your computer only (Git ignores it), through `backend/app/api/ui_notes.py`. The server
+offers the tool only while the site's public address is this computer and only to requests from this computer,
+so a real deployment never shows it: the tool's code is a separate file in the build that customers' browsers
+never load.
 
 ## Test it
 
@@ -176,6 +179,7 @@ backend/
       settings.py          account, team, billing, data import, export, deletion
       public.py            site settings, privacy requests, unsubscribe, cookie consent, Stripe webhook
       signals.py           signals, adjustments, location places
+      ui_notes.py          development only: storage for the click-to-change UI notes tool
       dependencies.py      signed-in user, role checks, session cookie
     accounts/
       users.py             organizations, users, sessions, one-time links, team rules, consents (central app.db)
@@ -224,7 +228,7 @@ frontend/src/
   pages/public/            landing, pricing, sign-in and sign-up, privacy requests, unsubscribe
   pages/legal/             one file per legal page
   dev/                     development-only "UI notes" tool (click a part of the page to ask for a change)
-frontend/dev/uiNotesPlugin.ts   dev-server endpoint that keeps those notes in frontend/ui-notes.json
+frontend/dev/watch_ui_notes.py  lets a Claude chat pick up notes sent with "Send to Claude"
 .claude/skills/ui-notes/   the /ui-notes command: Claude applies the saved notes
 .github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor

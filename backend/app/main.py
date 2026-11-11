@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import background
 from .accounts import users
-from .api import auth, planning, public, settings, signals
+from .api import auth, planning, public, settings, signals, ui_notes
 from .config import MAX_IMPORT_MB, SCHEDULER_ENABLED, SESSION_COOKIE, site
 from .database import DATA_DIR
 from .notifications import mailer
@@ -89,7 +89,7 @@ async def email_not_sent(request: Request, problem: mailer.EmailNotSent):
 
 # ---------------------------------------------------------------- API
 
-for module in (planning, auth, settings, public, signals):
+for module in (planning, auth, settings, public, signals, ui_notes):
     app.include_router(module.router)
 
 
