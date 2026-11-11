@@ -1,10 +1,11 @@
 // Development only (loaded by main.tsx under "npm run dev"; never part of the production build).
 //
 // "UI notes": click the floating button, then click any part of the page you want changed. Either
-//  - Save note: kept in frontend/ui-notes.json (through dev/uiNotesPlugin.ts) until you type /ui-notes
-//    to Claude, which applies every open note and marks it done, or
-//  - Copy request: copies a ready-made message about that element to paste straight into the chat.
-import { Check, ClipboardCopy, Crosshair, MessageSquarePlus, Trash2, X } from 'lucide-react'
+//  - Send to Claude: saved in frontend/ui-notes.json (through dev/uiNotesPlugin.ts) marked "send"; while a
+//    Claude chat is watching that file, Claude picks it up within seconds and makes the change, or
+//  - Save for later: saved the same way; type /ui-notes to Claude to apply every open note at once.
+// Either way Claude marks the note done, which the Notes panel shows. "Copy text" is there as a fallback.
+import { Check, ClipboardCopy, Crosshair, Loader2, MessageSquarePlus, Send, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface ElementInfo {
@@ -13,7 +14,7 @@ interface ElementInfo {
 }
 export interface UiNote {
   id: string; created_at: string; status: 'open' | 'done'; route: string; viewport: string; theme: 'light' | 'dark'
-  element: ElementInfo; quick: string[]; comment: string; done_note?: string
+  element: ElementInfo; quick: string[]; comment: string; send?: boolean; done_note?: string
 }
 
 const QUICK = ["I don't like it", 'Too big', 'Too small', 'Colour', 'Spacing', 'Alignment', 'Wording', 'Remove it', 'Make it stand out']
@@ -43,13 +44,14 @@ function selectorFor(el: Element): string {
   return parts.join(' > ')
 }
 
-/** Where the element sits: the page heading and the nearest section or card heading above it. */
+/** Where the element sits: the page heading and the nearest section or card heading above it on the page. */
 function contextFor(el: Element): string {
   const page = squash(document.querySelector('main h1')?.textContent)
   let section = ''
-  for (let n: Element | null = el; n && n.tagName !== 'MAIN'; n = n.parentElement) {
-    const h = n.querySelector(':scope > h2, :scope > h3, :scope > div > h2, :scope > div > div > h2')
-    if (h && h !== el) { section = squash(h.textContent); break }
+  for (const h of Array.from(document.querySelectorAll('main h2, main h3'))) {
+    if (h === el || h.contains(el)) break
+    if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) section = squash(h.textContent)
+    else break
   }
   return [page, section].filter(Boolean).join(' > ')
 }
@@ -98,10 +100,18 @@ export default function UiNotes() {
   const [comment, setComment] = useState('')
   const [notes, setNotes] = useState<UiNote[]>([])
   const [flash, setFlash] = useState<string | null>(null)
+  const [manualCopy, setManualCopy] = useState<string | null>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
 
   const refresh = useCallback(() => { load().then(setNotes).catch(() => {}) }, [])
   useEffect(refresh, [refresh])
+  // While a sent note waits for Claude, check every few seconds so its tick appears without reloading.
+  const waiting = notes.some(n => n.send && n.status === 'open')
+  useEffect(() => {
+    if (!waiting) return
+    const t = setInterval(refresh, 3000)
+    return () => clearInterval(t)
+  }, [waiting, refresh])
   useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(null), 2600); return () => clearTimeout(t) } }, [flash])
 
   // Picking: highlight what's under the pointer, take it on click, Esc to stop.
@@ -153,24 +163,27 @@ export default function UiNotes() {
   const draft = () => ({
     route: window.location.hash.replace(/^#/, '') || '/', viewport: `${window.innerWidth}x${window.innerHeight}`,
     theme: (document.documentElement.classList.contains('dark') ? 'dark' : 'light') as UiNote['theme'],
-    element: picked!.info, quick, comment: comment.trim(),
+    element: picked!.info, quick: quick.length || comment.trim() ? quick : ["I don't like it"], comment: comment.trim(),
   })
-  const saveNote = async () => {
-    const note: UiNote = { id: crypto.randomUUID().slice(0, 8), created_at: new Date().toISOString(), status: 'open', ...draft() }
+  const saveNote = async (send: boolean) => {
+    const note: UiNote = { id: crypto.randomUUID().slice(0, 8), created_at: new Date().toISOString(), status: 'open', ...draft(), send }
     try {
       setNotes(await save([...(await load()), note]))
-      setPicked(null); setFlash('Saved. Type /ui-notes to Claude when you want the open notes applied.')
+      setPicked(null)
+      setFlash(send
+        ? 'Sent to Claude. It will make the change if the chat is open; the note is ticked off in Notes when done.'
+        : 'Saved for later. Type /ui-notes to Claude to apply all open notes.')
     } catch (e) { setFlash((e as Error).message) }
   }
-  const copyNow = async () => {
-    await navigator.clipboard.writeText(asRequest(draft()))
-    setPicked(null); setFlash('Copied. Paste it into the Claude chat to have it changed now.')
+  /** Copies text; where the clipboard is blocked (the Claude app's browser pane) shows it to copy by hand. */
+  const copyText = async (text: string, done: string) => {
+    try { await navigator.clipboard.writeText(text); setFlash(done) } catch { setManualCopy(text) }
   }
+  const copyNow = async () => { const text = asRequest(draft()); setPicked(null); await copyText(text, 'Copied. Paste it into the Claude chat.') }
   const remove = async (id: string) => setNotes(await save((await load()).filter(n => n.id !== id)))
   const copyAll = async () => {
     const open = notes.filter(n => n.status === 'open')
-    await navigator.clipboard.writeText(open.map((n, i) => `${i + 1}. ${asRequest(n)}`).join('\n\n'))
-    setFlash(`Copied ${open.length} open note${open.length === 1 ? '' : 's'}.`)
+    await copyText(open.map((n, i) => `${i + 1}. ${asRequest(n)}`).join('\n\n'), `Copied ${open.length} open note${open.length === 1 ? '' : 's'}.`)
   }
   const openCount = notes.filter(n => n.status === 'open').length
 
@@ -225,18 +238,21 @@ export default function UiNotes() {
           </div>
           <textarea ref={textRef} rows={3} value={comment} onChange={e => setComment(e.target.value)}
                     placeholder="Optional: say what you'd like instead, e.g. 'make this smaller and grey'"
-                    onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveNote() }}
+                    onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveNote(true) }}
                     className="mb-3 w-full rounded-lg border border-black/15 bg-white p-2 text-[13px] text-[#111] outline-none focus:border-[#f97316]" />
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={saveNote} disabled={!quick.length && !comment.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#111] px-3 py-2 font-semibold text-white disabled:opacity-40">
-              <MessageSquarePlus className="h-4 w-4" />Save note
+            <button type="button" onClick={() => saveNote(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#f97316] px-3 py-2 font-semibold text-white hover:bg-[#ea580c]">
+              <Send className="h-4 w-4" />Send to Claude
             </button>
-            <button type="button" onClick={copyNow} className="inline-flex items-center gap-1.5 rounded-lg border border-black/15 px-3 py-2 font-semibold hover:bg-black/5">
-              <ClipboardCopy className="h-4 w-4" />Copy request
+            <button type="button" onClick={() => saveNote(false)} className="inline-flex items-center gap-1.5 rounded-lg border border-black/15 px-3 py-2 font-semibold hover:bg-black/5">
+              <MessageSquarePlus className="h-4 w-4" />Save for later
             </button>
           </div>
-          <p className="mt-2 mb-0 text-[11.5px] text-[#777]">Save note: collected for later. Copy request: paste into the Claude chat right away.</p>
+          <p className="mt-2 mb-0 text-[11.5px] text-[#777]">
+            Send to Claude: changed straight away while the Claude chat is open. Save for later: type /ui-notes when ready.{' '}
+            <button type="button" onClick={copyNow} className="underline">Copy text instead</button>
+          </p>
         </div>
       )}
 
@@ -251,13 +267,14 @@ export default function UiNotes() {
             {!notes.length && <li className="p-3 text-[#666]">No notes yet. Press &ldquo;Mark something&rdquo; and click a part of the page.</li>}
             {notes.map(n => (
               <li key={n.id} className="m-0 flex gap-2 rounded-lg p-2 hover:bg-black/[0.03]">
-                <span className={`mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full ${n.status === 'done' ? 'bg-[#16a34a] text-white' : 'border-2 border-[#f97316]'}`}>
-                  {n.status === 'done' && <Check className="h-3 w-3" />}
+                <span className={`mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-full ${n.status === 'done' ? 'bg-[#16a34a] text-white' : n.send ? 'text-[#f97316]' : 'border-2 border-[#f97316]'}`}>
+                  {n.status === 'done' ? <Check className="h-3 w-3" /> : n.send && <Loader2 className="h-4 w-4 animate-spin" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`block font-medium ${n.status === 'done' ? 'text-[#888] line-through' : ''}`}>{[n.quick.join(', '), n.comment].filter(Boolean).join(': ')}</span>
                   <span className="block truncate text-[11.5px] text-[#777]">#{n.route} &middot; &lt;{n.element.tag}&gt; {n.element.text || n.element.context}</span>
                   {n.done_note && <span className="block text-[11.5px] text-[#16a34a]">{n.done_note}</span>}
+                  {n.status === 'open' && n.send && <span className="block text-[11.5px] text-[#ea580c]">Sent to Claude, waiting for the change</span>}
                 </span>
                 <button type="button" aria-label="Delete note" className="self-start rounded-md p-1 text-[#999] hover:bg-black/5 hover:text-[#dc2626]" onClick={() => remove(n.id)}>
                   <Trash2 className="h-4 w-4" />
@@ -270,10 +287,19 @@ export default function UiNotes() {
               <ClipboardCopy className="h-4 w-4" />Copy open notes
             </button>
           </div>
-          <p className="m-0 px-4 pb-3 text-[11.5px] text-[#777]">Or type <b>/ui-notes</b> in the Claude chat: Claude applies every open note and ticks it off here.</p>
+          <p className="m-0 px-4 pb-3 text-[11.5px] text-[#777]">Notes sent to Claude are picked up while the chat is open. For saved ones, type <b>/ui-notes</b> in the chat.</p>
         </div>
       )}
 
+      {manualCopy && (
+        <div role="dialog" aria-label="Copy this text" className="fixed left-1/2 top-1/2 w-[420px] max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-4 text-[#111] shadow-2xl ring-1 ring-black/10"
+             style={{ zIndex: 2147483004 }}>
+          <div className="mb-2 font-semibold">Copy this and paste it into the Claude chat</div>
+          <textarea readOnly rows={8} value={manualCopy} ref={el => { el?.focus(); el?.select() }}
+                    className="mb-3 w-full rounded-lg border border-black/15 p-2 font-mono text-[12px]" />
+          <button type="button" onClick={() => setManualCopy(null)} className="rounded-lg bg-[#111] px-3 py-2 font-semibold text-white">Done</button>
+        </div>
+      )}
       {flash && (
         <div role="status" className="fixed bottom-[132px] left-1/2 max-w-[90vw] -translate-x-1/2 rounded-xl bg-[#111] px-4 py-2.5 text-[13px] text-white shadow-lg max-md:bottom-[150px]" style={{ zIndex: 2147483003 }}>{flash}</div>
       )}

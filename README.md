@@ -55,11 +55,16 @@ Claude app), two buttons float in the bottom-left corner of every page:
 
 1. **Mark something**, then click any part of the page (Esc cancels). A small form opens: tick one or more quick
    choices ("I don't like it", "Too big", "Colour", "Remove it"...) and/or write what you'd like instead.
-2. Then either:
-   - **Save note** to collect it for later. When you're ready, type `/ui-notes` in the Claude chat: Claude applies
-     every open note, checks the result and ticks the notes off in the **Notes** panel; or
-   - **Copy request** to copy a ready-made message about that element, and paste it into the chat to have it
-     changed straight away.
+2. Then press one of:
+   - **Send to Claude**: Claude makes the change straight away, as long as a Claude chat is open and watching
+     for notes (ask it to "watch my UI notes"). The note shows a spinner in **Notes** and turns into a green tick
+     with a short description of the change when it's done.
+   - **Save for later**: collect notes as you go, then type `/ui-notes` in the Claude chat to have all open
+     notes applied at once.
+   - **Copy text instead**: copies a ready-made message to paste into the chat. Where the clipboard is blocked
+     (as in the Claude app's browser pane), the text is shown so you can copy it by hand.
+
+   You don't have to pick a quick choice or write anything: an empty note means "I don't like it, please improve it".
 
 **Notes** lists everything you've marked, with a delete button and **Copy open notes**. Notes are kept in
 `frontend/ui-notes.json` on your computer only (Git ignores it). The tool is left out of `npm run build`, so
