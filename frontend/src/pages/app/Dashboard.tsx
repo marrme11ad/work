@@ -1,15 +1,21 @@
-// Dashboard: key figures, revenue trend and forecast, stock status and urgent alerts.
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+// Dashboard: a strip of key figures, then "needs you today" next to the revenue chart, then stock status
+// across all item-locations and the most urgent alerts.
+import { AlertTriangle, ArrowRight, Boxes, CircleCheck, ClipboardList, Clock, PackageX, Radar, ShoppingCart, TrendingDown, TrendingUp, Truck, Wallet, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Rec, SignalsOverview, Status } from '../../api/types'
 import { SeverityBadge, StatusBadge } from '../../components/Badges'
-import { KIND_LABEL, STATUS_LIST } from '../../utils/labels'
 import { ChartFrame } from '../../components/ChartFrame'
+import { CountUp } from '../../components/CountUp'
 import { LinkRow } from '../../components/LinkRow'
 import { Loading } from '../../components/Loading'
+import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { useApi } from '../../hooks/useApi'
+import { tone as toneVar } from '../../lib/utils'
 import { useThemeColors } from '../../hooks/useThemeColors'
 import { useApp } from '../../state/appContext'
 import { compactMoney, money, pct, shortDate } from '../../utils/format'
+import { KIND_LABEL, STATUS, STATUS_LIST } from '../../utils/labels'
 import { DASH } from '../../utils/symbols'
 
 interface Dash {
@@ -38,6 +44,35 @@ function RevenueTooltip({ active, payload, label }: { active?: boolean; payload?
   )
 }
 
+function Kpi({ icon: Icon, tone, label, value, format, hint, href }:
+  { icon: LucideIcon; tone: string; label: string; value: number; format?: (n: number) => string; hint: ReactNode; href?: string }) {
+  const body = (
+    <>
+      <div className="kpi-icon" style={toneVar(tone)}><Icon aria-hidden="true" /></div>
+      <div className="label">{label}</div>
+      <div className="value"><CountUp value={value} format={format} /></div>
+      <div className="hint">{hint}</div>
+    </>
+  )
+  return href ? <a className="card kpi link-card" href={href}>{body}</a> : <div className="card kpi">{body}</div>
+}
+
+/** One line of the "needs you today" list. */
+function Action({ icon: Icon, tone, href, title, detail }: { icon: LucideIcon; tone: string; href: string; title: ReactNode; detail?: ReactNode }) {
+  return (
+    <li className="m-0">
+      <a href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2.5 text-foreground no-underline transition-colors hover:bg-muted">
+        <span className="kpi-icon !m-0 !h-9 !w-9 flex-none" style={toneVar(tone)}><Icon aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold leading-snug">{title}</span>
+          {detail && <span className="block truncate text-[12.5px] text-muted-foreground">{detail}</span>}
+        </span>
+        <ArrowRight aria-hidden="true" className="h-4 w-4 flex-none text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </a>
+    </li>
+  )
+}
+
 export default function Dashboard() {
   const { go } = useApp()
   const { data, error } = useApi<Dash>('/dashboard')
@@ -49,134 +84,172 @@ export default function Dashboard() {
   // bridge the forecast line to the last actual point so the two segments connect
   const series = data.revenue_series.map((p, i, arr) =>
     p.actual != null && arr[i + 1]?.actual == null ? { ...p, forecast: p.actual } : p)
+  const important = sig?.signals.filter(s => s.severity !== 'low') ?? []
+  const totalItems = STATUS_LIST.reduce((n, s) => n + (data.status_counts[s] ?? 0), 0)
+  const actionCount = (k.stockouts > 0 ? 1 : 0) + (k.at_risk > 0 ? 1 : 0) + (k.overdue_pos > 0 ? 1 : 0) + (k.suggested_order_value > 0 ? 1 : 0) + Math.min(3, important.length)
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Dashboard</h1>
-          <p className="sub">Stock health across all your locations</p>
+          <p className="sub">Stock health across all your locations, as of {shortDate(data.as_of)}</p>
         </div>
-        <button className="btn primary" onClick={() => go('orders')}>
-          Review {compactMoney(k.suggested_order_value)} of suggested orders
-        </button>
+        {k.suggested_order_value > 0 && (
+          <button className="btn primary" onClick={() => go('orders')}>
+            <ShoppingCart aria-hidden="true" />Review {compactMoney(k.suggested_order_value)} of suggested orders
+          </button>
+        )}
       </div>
 
       <div className="grid kpis">
-        <div className="card kpi">
-          <div className="label">Revenue forecast, next 30 days</div>
-          <div className="value">{compactMoney(k.revenue_next_30)}</div>
-          <div className="hint">{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% vs last 30 days</div>
-        </div>
-        <a className="card kpi link-card" href="#/inventory">
-          <div className="label">Items needing action</div>
-          <div className="value">{k.stockouts + k.at_risk}</div>
-          <div className="hint">{k.stockouts} out of stock &middot; {k.at_risk} at risk</div>
-        </a>
-        <div className="card kpi">
-          <div className="label">Inventory value (at cost)</div>
-          <div className="value">{compactMoney(k.inventory_value)}</div>
-          <div className="hint">{k.overstock} overstocked item-locations</div>
-        </div>
-        <a className="card kpi link-card" href="#/orders">
-          <div className="label">Open purchase orders</div>
-          <div className="value">{k.open_pos}</div>
-          <div className="hint">{compactMoney(k.open_po_value)} &middot; {k.overdue_pos} overdue</div>
-        </a>
-        <a className="card kpi link-card" href="#/suppliers">
-          <div className="label">Supplier on-time rate</div>
-          <div className="value">{pct(k.supplier_on_time)}</div>
-          <div className="hint">Average across all suppliers</div>
-        </a>
+        <Kpi icon={growth >= 0 ? TrendingUp : TrendingDown} tone="var(--accent-2)" label="Revenue forecast, next 30 days"
+             value={k.revenue_next_30} format={compactMoney}
+             hint={<span className={growth >= 0 ? 'text-[var(--good-text)] font-semibold' : 'text-critical font-semibold'}>{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% <span className="font-normal text-muted-foreground">vs last 30 days</span></span>} />
+        <Kpi icon={AlertTriangle} tone="var(--critical)" label="Items needing action" value={k.stockouts + k.at_risk} href="#/inventory"
+             hint={<>{k.stockouts} out of stock &middot; {k.at_risk} at risk</>} />
+        <Kpi icon={Wallet} tone="#6366f1" label="Inventory value (at cost)" value={k.inventory_value} format={compactMoney}
+             hint={<>{k.overstock} overstocked item-locations</>} />
+        <Kpi icon={ClipboardList} tone="var(--accent-3)" label="Open purchase orders" value={k.open_pos} href="#/orders"
+             hint={<>{compactMoney(k.open_po_value)} &middot; {k.overdue_pos} overdue</>} />
+        <Kpi icon={Truck} tone="var(--good)" label="Supplier on-time rate" value={(k.supplier_on_time ?? 0) * 100} href="#/suppliers"
+             format={n => (k.supplier_on_time == null ? pct(null) : `${Math.round(n)}%`)} hint="Average across all suppliers" />
       </div>
 
-      <div className="grid two-col" style={{ marginBottom: 16 }}>
-        <div className="card">
-          <h2>Weekly revenue: last 26 weeks and 8-week forecast</h2>
-          <div className="chart-legend">
-            <span><i className="swatch" style={{ background: c.series1 }} />Actual</span>
-            <span><i className="swatch dashed" style={{ borderColor: c.series2 }} />Forecast</span>
-          </div>
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <Card>
+          <CardHeader className="mb-2">
+            <div>
+              <CardTitle>Needs you today</CardTitle>
+              <CardDescription>{actionCount ? `${actionCount} things to look at` : 'Nothing urgent'}</CardDescription>
+            </div>
+          </CardHeader>
+          {actionCount === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
+              <CircleCheck aria-hidden="true" className="h-8 w-8 text-good" />
+              <span>All clear: nothing is out of stock, at risk or overdue.</span>
+            </div>
+          ) : (
+            <ul className="m-0 list-none p-0">
+              {k.stockouts > 0 && <Action icon={PackageX} tone="var(--critical)" href="#/inventory"
+                title={`${k.stockouts} item-location${k.stockouts === 1 ? ' is' : 's are'} out of stock`} detail="Reorder now to stop losing sales" />}
+              {k.at_risk > 0 && <Action icon={AlertTriangle} tone="var(--serious)" href="#/inventory"
+                title={`${k.at_risk} at risk of running out`} detail="Below their reorder point" />}
+              {k.overdue_pos > 0 && <Action icon={Clock} tone="var(--warning)" href="#/orders"
+                title={`${k.overdue_pos} purchase order${k.overdue_pos === 1 ? ' is' : 's are'} overdue`} detail="Past the expected delivery date" />}
+              {k.suggested_order_value > 0 && <Action icon={ShoppingCart} tone="var(--accent-2)" href="#/orders"
+                title={`${compactMoney(k.suggested_order_value)} of suggested orders`} detail="Grouped by supplier and destination" />}
+              {important.slice(0, 3).map(s => (
+                <Action key={s.id} icon={Radar} tone={s.severity === 'high' ? 'var(--critical)' : 'var(--serious)'} href="#/signals"
+                  title={s.title} detail={<>{KIND_LABEL[s.kind]} signal &middot; {s.severity === 'high' ? 'High' : 'Medium'} priority</>} />
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader className="mb-2 flex-wrap">
+            <div>
+              <CardTitle>Weekly revenue</CardTitle>
+              <CardDescription>Last 26 weeks and an 8-week forecast</CardDescription>
+            </div>
+            <div className="chart-legend !mb-0">
+              <span><i className="swatch" style={{ background: c.series1 }} />Actual</span>
+              <span><i className="swatch dashed" style={{ borderColor: c.series2 }} />Forecast</span>
+            </div>
+          </CardHeader>
           <ChartFrame
             summary={`Line chart of weekly revenue. Actual revenue over the last 26 weeks went from ${compactMoney(data.revenue_series.find(p => p.actual != null)?.actual ?? 0)} to ${compactMoney([...data.revenue_series].reverse().find(p => p.actual != null)?.actual ?? 0)} per week; the forecast for the next 8 weeks ends at ${compactMoney(data.revenue_series[data.revenue_series.length - 1].forecast ?? 0)} per week.`}
             table={<table><thead><tr><th>Week of</th><th className="num">Actual</th><th className="num">Forecast</th></tr></thead>
               <tbody>{data.revenue_series.map(p => <tr key={p.week}><td>{shortDate(p.week)}</td>
                 <td className="num">{p.actual != null ? money(p.actual) : DASH}</td><td className="num">{p.forecast != null ? money(p.forecast) : DASH}</td></tr>)}</tbody></table>}>
-          <ResponsiveContainer width="100%" height={260}>
-            <LineChart data={series} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-              <CartesianGrid stroke={c.grid} vertical={false} />
-              <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 11 }}
-                     stroke={c.axis} minTickGap={40} />
-              <YAxis tickFormatter={compactMoney} tick={{ fill: c.muted, fontSize: 11 }} axisLine={false}
-                     tickLine={false} width={56} />
-              <Tooltip content={<RevenueTooltip />} cursor={{ stroke: c.axis }} />
-              <Line dataKey="actual" stroke={c.series1} strokeWidth={2} dot={false}
-                    activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} connectNulls={false} />
-              <Line dataKey="forecast" stroke={c.series2} strokeWidth={2} strokeDasharray="5 4" dot={false}
-                    activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />
-            </LineChart>
-          </ResponsiveContainer>
+            <ResponsiveContainer width="100%" height={280}>
+              <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={c.series1} stopOpacity={0.28} />
+                    <stop offset="100%" stopColor={c.series1} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke={c.grid} vertical={false} />
+                <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 11 }} stroke={c.axis} tickLine={false} minTickGap={40} />
+                <YAxis tickFormatter={compactMoney} tick={{ fill: c.muted, fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
+                <Tooltip content={<RevenueTooltip />} cursor={{ stroke: c.axis }} />
+                <Area dataKey="actual" stroke={c.series1} strokeWidth={2.25} fill="url(#revFill)" dot={false}
+                      activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} connectNulls={false} />
+                <Line dataKey="forecast" stroke={c.series2} strokeWidth={2.25} strokeDasharray="5 4" dot={false}
+                      activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
           </ChartFrame>
-        </div>
-
-        <div className="card">
-          <h2>Stock status by item-location</h2>
-          <table>
-            <tbody>
-              {STATUS_LIST.map(s => (
-                <tr key={s}>
-                  <td><a href="#/inventory" className="plain"><StatusBadge status={s} /></a></td>
-                  <td className="num">{data.status_counts[s] ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </Card>
       </div>
 
-      {sig && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h2>Market & location signals</h2>
-          {sig.signals.filter(s => s.severity !== 'low').length === 0
-            ? <p className="muted" style={{ margin: 0 }}>No medium or high priority signals right now. <a href="#/signals">See all signals</a></p>
-            : <>
-                <ul className="signal-list">
-                  {sig.signals.filter(s => s.severity !== 'low').slice(0, 4).map(s => (
-                    <li key={s.id}><SeverityBadge severity={s.severity} /> <span className="tag">{KIND_LABEL[s.kind]}</span> <a href="#/signals">{s.title}</a></li>
-                  ))}
-                </ul>
-                <a href="#/signals">Review signals and suggested changes &rarr;</a>
-              </>}
+      <Card className="mb-4">
+        <CardHeader className="mb-3">
+          <div>
+            <CardTitle><Boxes aria-hidden="true" className="h-4 w-4 text-muted-foreground" />Stock status by item-location</CardTitle>
+            <CardDescription>{totalItems.toLocaleString()} item-locations</CardDescription>
+          </div>
+          <a href="#/inventory" className="btn small">Open inventory<ArrowRight aria-hidden="true" /></a>
+        </CardHeader>
+        <div className="mb-4 flex h-3 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          {STATUS_LIST.map(s => {
+            const n = data.status_counts[s] ?? 0
+            return n > 0 && <span key={s} className="h-full border-r-2 border-[var(--surface)] last:border-r-0 transition-[width] duration-700"
+                                  style={{ width: `${(n / Math.max(1, totalItems)) * 100}%`, background: STATUS[s].color }} />
+          })}
         </div>
+        <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-6">
+          {STATUS_LIST.map(s => (
+            <li key={s} className="m-0">
+              <a href="#/inventory" className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-foreground no-underline transition-colors hover:bg-muted">
+                <StatusBadge status={s} />
+                <b className="tabular-nums">{data.status_counts[s] ?? 0}</b>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {sig && important.length > 3 && (
+        <Card className="mb-4">
+          <CardTitle className="mb-3">More market & location signals</CardTitle>
+          <ul className="signal-list">
+            {important.slice(3, 7).map(s => (
+              <li key={s.id}><SeverityBadge severity={s.severity} /> <span className="tag">{KIND_LABEL[s.kind]}</span> <a href="#/signals">{s.title}</a></li>
+            ))}
+          </ul>
+          <a href="#/signals">Review signals and suggested changes &rarr;</a>
+        </Card>
       )}
 
-      <div className="card">
+      <div className="card table-wrap">
         <h2>Most urgent alerts</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Status</th><th>Product</th><th>Location</th><th className="num">On hand</th>
-                <th className="num">Days left</th><th className="num">Daily demand</th>
-                <th className="num">Suggested order</th><th>Best supplier</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.alerts.map(r => (
-                <LinkRow key={`${r.product_id}-${r.location_id}`} href={`#/forecast/${r.product_id}`}>
-                  <td><StatusBadge status={r.status} /></td>
-                  <td><a href={`#/forecast/${r.product_id}`}>{r.name}</a> <span className="muted">{r.sku}</span></td>
-                  <td>{r.location}</td>
-                  <td className="num">{r.on_hand}</td>
-                  <td className="num">{r.days_of_cover ?? DASH}</td>
-                  <td className="num">{r.avg_daily_demand}</td>
-                  <td className="num">{r.order_qty || DASH}</td>
-                  <td>{r.supplier} <span className="muted">({r.lead_days}d)</span></td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <table className="mt-3">
+          <thead>
+            <tr>
+              <th>Status</th><th>Product</th><th>Location</th><th className="num">On hand</th>
+              <th className="num">Days left</th><th className="num">Daily demand</th>
+              <th className="num">Suggested order</th><th>Best supplier</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.alerts.map(r => (
+              <LinkRow key={`${r.product_id}-${r.location_id}`} href={`#/forecast/${r.product_id}`}>
+                <td><StatusBadge status={r.status} /></td>
+                <td><a href={`#/forecast/${r.product_id}`}>{r.name}</a> <span className="muted">{r.sku}</span></td>
+                <td>{r.location}</td>
+                <td className="num">{r.on_hand}</td>
+                <td className="num">{r.days_of_cover ?? DASH}</td>
+                <td className="num">{r.avg_daily_demand}</td>
+                <td className="num">{r.order_qty || DASH}</td>
+                <td>{r.supplier} <span className="muted">({r.lead_days}d)</span></td>
+              </LinkRow>
+            ))}
+            {!data.alerts.length && <tr><td colSpan={8} className="empty">No urgent alerts.</td></tr>}
+          </tbody>
+        </table>
       </div>
     </>
   )

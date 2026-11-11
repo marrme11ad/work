@@ -189,11 +189,14 @@ frontend/src/
   App.tsx                  routing, sign-in gating, page titles, focus management, page-view counting
   api/                     HTTP client and data types
   state/                   app context and role permissions
-  hooks/                   data loading, theme colours
+  hooks/                   data loading, chart colours for the current theme
+  lib/                     theme switching (theme.ts) and the cn() class-name helper (utils.ts)
   utils/                   formatting, labels, named symbols (symbols.ts), link checks (safeLinks.ts), cookie consent,
                            emailed-link tokens (linkToken.ts), first-party page counts (analytics.ts)
-  components/              shared building blocks (badges, chart frame, form fields, cookie banner...)
-  layout/                  signed-in and public page frames, navigation
+  components/              shared building blocks (badges, chart frame, form fields, logo, theme switch, cookie banner...)
+  components/ui/           shadcn/ui-style primitives (button, card)
+  layout/                  signed-in and public page frames, navigation, phone tab bar, tables-to-cards on phones
+  styles.css               the design system: Tailwind CSS, colour tokens for light and dark, component classes
   pages/app/               dashboard, inventory, signals, forecasts, suppliers, purchase orders, assistant
   pages/settings/          settings page and one file per tab
   pages/public/            landing, pricing, sign-in and sign-up, privacy requests, unsubscribe
@@ -213,6 +216,7 @@ THIRD_PARTY_NOTICES.md     dependency licences and external services
 
 - **Names.** Files and folders use lower-case words with underscores in Python (`data_import.py`) and the usual React style in the frontend (`BillingTab.tsx` for components, `safeLinks.ts` for helpers). No spaces or special characters in any file or folder name.
 - **Plain text source.** Source files contain only ASCII characters, so they copy safely between editors and operating systems. Symbols shown in the interface have names in `frontend/src/utils/symbols.ts`, are written as HTML entities in markup (`&middot;`), and as named escapes in Python (`"\N{EN DASH}"`). `.editorconfig` sets UTF-8 and Unix line endings.
+- **Styling.** Use Tailwind utilities (`flex gap-2 text-muted-foreground`) or the component classes in `frontend/src/styles.css` (`btn primary`, `card`, `badge`). Colours always come from the tokens at the top of `styles.css` (`--accent`, `--surface`...; in Tailwind `bg-primary`, `bg-card`, `text-muted-foreground`), never a fixed colour, so light and dark both work. To add a ready-made component, run `npx shadcn@latest add <name>` in `frontend/` (free; `components.json` is set up). Tables with a header row turn into cards on phones automatically.
 - **Database queries.** Write every statement as fixed text with `?` or `:name` placeholders. Never build SQL with f-strings, `+` or `.format()`; a test fails if you do.
 - **Calling other services.** Go through `security/outbound_http.py` and add the host to its allow-list. Do not use `urllib` or `requests` directly.
 - **Secrets.** Add the name to `KNOWN_SECRETS` in `security/credentials.py` and read it with `credentials.get(...)`. Never read keys with `os.environ` and never write them to a file in the project.

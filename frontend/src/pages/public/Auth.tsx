@@ -7,11 +7,21 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, api } from '../../api/client'
 import DemoButton from '../../components/DemoButton'
 import { Field, FormError } from '../../components/FormFields'
+import { LogoMark } from '../../components/Logo'
 import OpenLinkAgain from '../../components/OpenLinkAgain'
 import { useApp } from '../../state/appContext'
 
 function AuthCard({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="auth-card card"><h1>{title}</h1>{children}</div>
+  return (
+    <div className="relative">
+      <div aria-hidden="true" className="pointer-events-none absolute top-0 left-1/2 h-[360px] w-[520px] max-w-full -translate-x-1/2 rounded-full opacity-40 blur-3xl dark:opacity-25"
+           style={{ background: 'radial-gradient(circle, #2dd4bf, transparent 65%)' }} />
+      <div className="auth-card card">
+        <div className="mb-5"><LogoMark size={36} /></div>
+        <h1>{title}</h1>{children}
+      </div>
+    </div>
+  )
 }
 
 /** Required agreement + age confirmation. Neither box is pre-ticked; the account can't be created without both. */

@@ -150,7 +150,7 @@ export default function App() {
       <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to main content</a>
       {user
         ? <AppShell base={base} user={user} dataVersion={dataVersion} page={publicPage ?? appPage} />
-        : <PublicShell page={publicPage ?? <Home />} />}
+        : <PublicShell page={publicPage ?? <Home />} fullBleed={!publicPage} />}
       <CookieBanner />
     </AppContext.Provider>
   )
