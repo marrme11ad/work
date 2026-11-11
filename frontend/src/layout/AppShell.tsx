@@ -28,7 +28,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
   const alerts = dash ? dash.kpis.stockouts + dash.kpis.at_risk : 0
   const { data: sig } = useApi<{ high: number; medium: number }>(`/signals/count?v=${dataVersion}`)
   const important = sig ? sig.high + sig.medium : 0
-  const signOut = async () => { await api.post('/auth/logout'); window.dispatchEvent(new Event('scm:signed-out')); window.location.hash = '/' }
+  const signOut = async () => { await api.post('/auth/logout'); window.location.assign('/') } // back to the website
   const mainRef = useRef<HTMLElement>(null)
   const sheet = useRef<HTMLDialogElement>(null)
   useCardTables(mainRef)

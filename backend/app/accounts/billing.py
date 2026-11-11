@@ -399,8 +399,8 @@ def create_checkout(org: dict, user: dict, plan_id: str, interval: str) -> str:
             "line_items": [{"price": price_id(plan_id, interval), "quantity": 1}],
             "metadata": {"org_id": org["id"]},
             "subscription_data": {"metadata": {"org_id": org["id"]}},
-            "success_url": f"{base}/?checkout=success#/settings/billing",
-            "cancel_url": f"{base}/?checkout=cancelled#/settings/billing",
+            "success_url": f"{base}/app/?checkout=success#/settings/billing",
+            "cancel_url": f"{base}/app/?checkout=cancelled#/settings/billing",
             "billing_address_collection": "required",
             "customer_update": {"address": "auto", "name": "auto"},
             "automatic_tax": {"enabled": bool(stripe_settings.get("automatic_tax", True))},
@@ -466,7 +466,7 @@ def create_portal(org: dict, plan_id: str | None = None, interval: str | None = 
     params = {
         "customer": org["stripe_customer_id"],
         "configuration": _portal_configuration(),
-        "return_url": f"{site()['public_url']}/?portal=return#/settings/billing",
+        "return_url": f"{site()['public_url']}/app/?portal=return#/settings/billing",
     }
     if plan_id and interval and org.get("stripe_subscription_id"):
         new_price = price_id(plan_id, interval)

@@ -1,13 +1,15 @@
-// Signed-out layout: sticky top bar, the page, and the footer. The landing page runs edge to edge.
+// The website's layout (at /): sticky top bar, the page, and the footer. The landing page runs edge to edge.
+// Signed-in visitors see an "Open the app" button in place of the sign-in links.
 import type { ReactNode } from 'react'
 import DemoButton from '../components/DemoButton'
 import Footer from '../components/Footer'
 import { LogoMark } from '../components/Logo'
 import ThemeSwitch from '../components/ThemeSwitch'
+import { APP_PATH } from '../lib/areas'
 import { useApp } from '../state/appContext'
 
 export default function PublicShell({ page, fullBleed = false }: { page: ReactNode; fullBleed?: boolean }) {
-  const { site } = useApp()
+  const { site, user } = useApp()
   return (
     <div className="public">
       <header className="public-header">
@@ -17,9 +19,13 @@ export default function PublicShell({ page, fullBleed = false }: { page: ReactNo
           </a>
           <nav aria-label="Main">
             <a href="#/pricing" className="max-sm:hidden">Pricing</a>
-            <a href="#/login">Sign in</a>
-            <span className="max-md:hidden"><DemoButton className="btn small" /></span>
-            <a href="#/signup" className="btn primary small">Create account</a>
+            {user
+              ? <a href={APP_PATH} className="btn primary small">Open the app</a>
+              : <>
+                  <a href="#/login">Sign in</a>
+                  <span className="max-md:hidden"><DemoButton className="btn small" /></span>
+                  <a href="#/signup" className="btn primary small">Create account</a>
+                </>}
             <span className="max-sm:hidden"><ThemeSwitch /></span>
           </nav>
         </div>

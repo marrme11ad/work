@@ -62,7 +62,7 @@ function ProductPreview() {
 }
 
 export default function Home() {
-  const { site, go } = useApp()
+  const { site, user, go } = useApp()
   return (
     <div className="marketing">
       {/* Hero: drifting teal gradient mesh behind the headline */}
@@ -92,8 +92,9 @@ export default function Home() {
               purchase orders, using your suppliers' real delivery records.
             </p>
             <div className="toolbar !mb-4 !mt-8">
-              <button className="btn primary large" onClick={() => go('signup')}>Create an account<ArrowRight aria-hidden="true" /></button>
-              <DemoButton />
+              {user
+                ? <button className="btn primary large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
+                : <><button className="btn primary large" onClick={() => go('signup')}>Create an account<ArrowRight aria-hidden="true" /></button><DemoButton /></>}
               <button className="btn large ghost" onClick={() => go('pricing')}>See pricing</button>
             </div>
             <p className="muted small max-w-[560px]">
@@ -150,7 +151,7 @@ export default function Home() {
           <h2 className="!m-0 !text-[clamp(1.6rem,3.2vw,2.4rem)] !font-bold !tracking-[-0.03em] text-white">Stop guessing what to order</h2>
           <p className="mx-auto !mt-3 !mb-8 max-w-[560px] text-[16px] text-white/85">Start with sample data, then import your own when you're ready.</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <button className="btn large !border-transparent !bg-white !text-[#0b3b37] hover:!bg-white/90" onClick={() => go('signup')}>Create an account<ArrowRight aria-hidden="true" /></button>
+            <button className="btn large !border-transparent !bg-white !text-[#0b3b37] hover:!bg-white/90" onClick={() => go(user ? 'dashboard' : 'signup')}>{user ? 'Open the app' : 'Create an account'}<ArrowRight aria-hidden="true" /></button>
             <button className="btn large !border-white/40 !bg-white/10 !text-white hover:!bg-white/20" onClick={() => go('pricing')}>See pricing</button>
           </div>
         </div>

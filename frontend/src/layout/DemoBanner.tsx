@@ -1,12 +1,12 @@
 // Banner shown during a demo session.
 import { api } from '../api/client'
+import { addressFor } from '../lib/areas'
 
 /** Shown on every page of a demo session. Ending the demo deletes its sample company straight away. */
 export default function DemoBanner() {
   const end = async (next: string) => {
     await api.post('/auth/logout')
-    window.dispatchEvent(new Event('scm:signed-out'))
-    window.location.hash = `/${next}`
+    window.location.assign(addressFor(next, 'web')) // signed out, so on to the website
   }
   return (
     <div className="demo-banner" role="region" aria-label="Demo">

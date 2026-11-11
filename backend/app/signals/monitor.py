@@ -224,12 +224,12 @@ def notify(org_id: int) -> int:
     text = (
         "New high-priority signals:\n\n"
         + "\n\n".join(text_items)
-        + f"\n\nNothing changes until someone applies a suggestion: {url}/#/signals"
+        + f"\n\nNothing changes until someone applies a suggestion: {url}/app/#/signals"
     )
     body = (
         f"<h2 style='font-size:18px'>High-priority market & location signals</h2><ul style='padding-left:18px'>"
         f"{''.join(html_items)}</ul><p>Nothing changes until someone applies a suggestion. "
-        f"<a href='{url}/#/signals'>Review signals</a></p>"
+        f"<a href='{url}/app/#/signals'>Review signals</a></p>"
     )
     for u in recipients:
         try:

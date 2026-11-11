@@ -61,7 +61,7 @@ def _footer_text(unsubscribe_url: str | None, reason: str) -> str:
     if unsubscribe_url:
         lines += [
             f"Unsubscribe: {unsubscribe_url}",
-            f"Manage email preferences: {site()['public_url']}/#/settings/profile",
+            f"Manage email preferences: {site()['public_url']}/app/#/settings/profile",
         ]
     lines += [
         f"{business['legal_name']}, {business['address']}",
@@ -77,7 +77,7 @@ def _footer_html(unsubscribe_url: str | None, reason: str) -> str:
     if unsubscribe_url:
         links = (
             f'<a href="{html.escape(unsubscribe_url)}">Unsubscribe</a>{SEPARATOR}'
-            f'<a href="{url}/#/settings/profile">Manage email preferences</a>{SEPARATOR}'
+            f'<a href="{url}/app/#/settings/profile">Manage email preferences</a>{SEPARATOR}'
         )
     return (
         f'<hr style="border:0;border-top:1px solid #ddd;margin:24px 0 12px">'

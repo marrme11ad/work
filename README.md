@@ -29,6 +29,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Open http://localhost:8000 and create an account. New organizations start with sample data.
 
+The website and the app have separate start addresses:
+
+| Address | What opens |
+| --- | --- |
+| http://localhost:8000/ | The website: home page, pricing, sign-in, legal pages, and the pages emailed links open (password reset, invitations ...) |
+| http://localhost:8000/app/ | The app: dashboard and every page that needs sign-in. Signed out, it sends you to sign-in |
+
+Signing in takes you to the app; signed in, the website shows an **Open the app** button. Old links to app pages,
+such as `/#/signals`, still work: they move to `/app/#/signals`. The same addresses work on port 5173.
+
 Creating an account takes two steps: you enter your company, name and email address, and the app emails
 a link where you choose your password. On your own computer no mail server is set, so the email is saved
 to a file instead. Print its link with:
@@ -216,7 +226,8 @@ frontend/src/
   api/                     HTTP client and data types
   state/                   app context and role permissions
   hooks/                   data loading, chart colours for the current theme
-  lib/                     theme switching (theme.ts) and the cn() class-name helper (utils.ts)
+  lib/                     theme switching (theme.ts), the cn() class-name helper (utils.ts), and which pages
+                           belong to the website (/) or the app (/app/) (areas.ts)
   utils/                   formatting, labels, named symbols (symbols.ts), link checks (safeLinks.ts), cookie consent,
                            emailed-link tokens (linkToken.ts), first-party page counts (analytics.ts)
   components/              shared building blocks (badges, chart frame, form fields, logo, theme switch, cookie banner...)
