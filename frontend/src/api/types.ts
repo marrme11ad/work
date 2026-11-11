@@ -102,6 +102,6 @@ export interface Site {
     'email_provider', string>
   legal_versions: { terms: string; privacy: string; cookies: string; refund: string; dpa: string }
   billing: { currency: string; money_back_days: number; tax_note: string; plans: Plan[] }
-  analytics: { enabled: boolean; provider: string; domain: string; script_src: string; privacy_url: string }
+  analytics: { enabled: boolean; provider: string; domain: string; events_url: string; privacy_url: string }
   signals_ai: boolean; demo_enabled: boolean
 }

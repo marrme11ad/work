@@ -47,6 +47,21 @@ class PasswordTest(unittest.TestCase):
                 self.assertIsNotNone(passwords.problem(weak))
         self.assertFalse(passwords.verify("A1b" * 100, passwords.hash_password("Correct-Horse-9")))
 
+    def test_a_flood_of_hashing_is_refused_instead_of_holding_server_threads(self):
+        import threading
+        from unittest import mock
+
+        from app.security.rate_limiting import TooManyAttempts
+
+        all_busy = threading.BoundedSemaphore(1)
+        all_busy.acquire()
+        with (
+            mock.patch.object(passwords, "_hashing_slots", all_busy),
+            mock.patch.object(passwords, "MAX_WAIT_SECONDS", 0.05),
+            self.assertRaises(TooManyAttempts),
+        ):
+            passwords.verify("Correct-Horse-9", None)
+
 
 class EmailTest(unittest.TestCase):
     def test_ordinary_addresses_are_accepted_and_lower_cased(self):

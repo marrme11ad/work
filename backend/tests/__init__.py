@@ -7,6 +7,7 @@ contact another service: outbound requests are replaced with stand-ins inside ea
 """
 
 import atexit
+import logging
 import os
 import shutil
 import tempfile
@@ -18,6 +19,7 @@ os.environ["SCM_DATA_DIR"] = os.path.join(_workspace, "data")
 os.environ["SCM_SECRETS_FILE"] = os.path.join(_workspace, "secrets.env")
 os.environ["SCM_DISABLE_SCHEDULER"] = "1"
 os.environ["SCM_DISABLE_SIGNALS"] = "1"
+logging.getLogger("mailer").setLevel(logging.ERROR)  # "saved to the outbox" notices would drown the results
 for _name in (
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",

@@ -33,7 +33,7 @@ Status of the 20 launch items, as of 2026-11-03. "Done" means it's built and was
 **5. Cookie banner.**
 - Only strictly necessary cookies are set without consent: `scm_session` (httpOnly) and `scm_consent`.
 - Analytics (Plausible, which is cookieless) is **off until the visitor clicks Accept**. *Accept* and *Reject* are the same size and style, and nothing is pre-selected.
-- The banner can be reopened from "Cookie settings" in every footer, and withdrawing consent unloads the script.
+- The banner can be reopened from "Cookie settings" in every footer, and withdrawing consent stops the counting at once (there is no script to unload: see the next section).
 - A browser Global Privacy Control signal counts as a refusal.
 - Consent expires after 6 months, or when the cookie policy version changes.
 - Each choice is logged anonymously (random ID, choice, policy version, time) as proof of consent.
@@ -55,7 +55,8 @@ Status of the 20 launch items, as of 2026-11-03. "Done" means it's built and was
 **8. SDK audit.**
 - All frontend and backend packages are permissively licensed, with 0 known vulnerabilities from `npm audit` and `pip-audit` (checked 2026-11-11).
 - No tracking SDKs. FastAPI brings in `opentelemetry-api`, but only the no-op API is installed, with no exporter.
-- The frontend bundle makes no third-party requests apart from the consent-gated analytics script.
+- The frontend bundle loads nothing from third parties. After a visitor accepts analytics, our own code sends the name of each
+  page they open (never its address) to the analytics provider. No analytics script is loaded at any point.
 - The Content-Security-Policy header blocks scripts from any other domain.
 
 **9. Dark patterns: what was checked and fixed.**
@@ -159,7 +160,7 @@ Status of the 20 launch items, as of 2026-11-03. "Done" means it's built and was
 
    Stripe is already listed as a processor in the Privacy Policy.
 6. Set the email settings (`SMTP_HOST`, `SMTP_USER`, `MAIL_FROM`, and the `SMTP_PASSWORD` secret) and set up SPF, DKIM and DMARC for your sending domain.
-7. Set `PLAUSIBLE_DOMAIN` to turn on analytics. Until then, the banner works but no analytics script loads.
+7. Set `PLAUSIBLE_DOMAIN` to turn on analytics. Until then, the banner works but nothing is sent.
 8. Hosting: use HTTPS only, set backup retention and fill in that number in the Privacy Policy, and keep access logs no more than 30 days. Follow the production list in `SECURITY.md` (reverse-proxy settings, an unprivileged user, disk encryption).
 9. Decide on the "AI" product name (item 12).
 10. Keep an internal record of processing activities (GDPR Art. 30) and a data-breach response plan.

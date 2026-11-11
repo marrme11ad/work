@@ -1,7 +1,7 @@
 // Cookie and analytics consent banner.
 import { useEffect, useState } from 'react'
 import { useApp } from '../state/appContext'
-import { applyConsent, gpcEnabled, readConsent, saveConsent } from '../utils/cookieConsent'
+import { gpcEnabled, readConsent, saveConsent } from '../utils/cookieConsent'
 
 /** Consent banner. Accept and Reject are equal-weight buttons; no pre-selected toggles; reopenable from the footer. */
 export default function CookieBanner() {
@@ -13,10 +13,9 @@ export default function CookieBanner() {
 
   useEffect(() => {
     if (!site.analytics.enabled) return
-    const existing = readConsent(version)
-    if (existing) applyConsent(site, existing)
-    else if (gpcEnabled()) saveConsent(site, false) // GPC = opt-out; don't ask
-    else setOpen(true)
+    const alreadyChosen = readConsent(version) !== null
+    if (!alreadyChosen && gpcEnabled()) saveConsent(site, false) // GPC = opt-out; don't ask
+    else if (!alreadyChosen) setOpen(true)
     const reopen = () => {
       setAnalytics(readConsent(version)?.analytics ?? false)
       setDetails(true)

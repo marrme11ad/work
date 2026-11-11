@@ -14,7 +14,7 @@ import threading
 import time
 from datetime import timedelta
 
-from ..database import connect, org_db_path
+from ..database import connect, delete_org_files, org_db_path
 from ..planning import cache, sample_data
 from ..signals import monitor
 from . import users
@@ -43,12 +43,12 @@ def start() -> str:
             (iso(now() + timedelta(hours=DEMO_HOURS)), org_id),
         )
         c.execute("UPDATE users SET status='active', email_alerts=0 WHERE id=?", (user_id,))
-    org_db_path(org_id).unlink(missing_ok=True)  # never start from a leftover file
+    delete_org_files(org_id)  # never start from a leftover file
     c = connect(org_db_path(org_id))
     sample_data.load(c)
     c.close()
-    if monitor.ENABLED:  # fill the Signals page straight away instead of at the next hourly check
-        threading.Thread(target=monitor.run_for_org, args=(org_id,), daemon=True).start()
+    if monitor.ENABLED:  # fill the Signals page straight away if there is room, else at the next hourly check
+        monitor.run_in_background(org_id)
     return users.create_session(user_id, hours=DEMO_HOURS)
 
 
@@ -57,15 +57,14 @@ def end(org_id: int) -> None:
     with users.conn() as c:
         if not c.execute("DELETE FROM organizations WHERE id=? AND is_demo=1", (org_id,)).rowcount:
             return  # cascades to the demo user and its sessions
-    path = org_db_path(org_id)
 
     def remove():
         for _ in range(120):  # a signal check may still be writing to it
             if not monitor.is_running(org_id):
                 break
             time.sleep(1)
-        path.unlink(missing_ok=True)
-        cache.invalidate_path(path)
+        delete_org_files(org_id)
+        cache.invalidate_path(org_db_path(org_id))
 
     if monitor.is_running(org_id):
         threading.Thread(target=remove, daemon=True).start()

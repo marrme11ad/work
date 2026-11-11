@@ -29,6 +29,17 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Open http://localhost:8000 and create an account. New organizations start with sample data.
 
+Creating an account takes two steps: you enter your company, name and email address, and the app emails
+a link where you choose your password. On your own computer no mail server is set, so the email is saved
+to a file instead. Print its link with:
+
+```bash
+cd backend
+.venv/bin/python -m app.notifications.outbox      # the newest saved email: who it is for, subject, links
+```
+
+The same command shows invitation and password-reset links. Each link works once.
+
 For frontend work with hot reload (it proxies `/api` to port 8000):
 
 ```bash
@@ -71,9 +82,9 @@ Settings come from three places. Keep them apart: only the third may hold anythi
 | What | Variable |
 |---|---|
 | Public address (an `https://` address turns on secure cookies and HSTS) | `PUBLIC_URL` |
-| Email server | `SMTP_HOST`, `SMTP_PORT` (587, or 465 for implicit TLS), `SMTP_USER`, `MAIL_FROM`. If `SMTP_HOST` is unset, emails are saved to `backend/data/outbox/*.eml`. |
+| Email server | `SMTP_HOST`, `SMTP_PORT` (587, or 465 for implicit TLS), `SMTP_USER`, `MAIL_FROM`. **Required on a real site:** sign-up, invitations and password resets all depend on email, and answer "503" until it is set. Only while `PUBLIC_URL` is a `localhost` address are emails saved to `backend/data/outbox/*.eml` instead (they contain sign-in links, so a real site never writes them to disk). |
 | Daily digest time | `DIGEST_HOUR` (default 7, server local time). Set `SCM_DISABLE_SCHEDULER=1` to turn background jobs off. |
-| Analytics | `PLAUSIBLE_DOMAIN`. Analytics loads only after a visitor opts in. |
+| Analytics | `PLAUSIBLE_DOMAIN`. Page visits are counted only after a visitor opts in. No outside script is loaded: our own code sends the page's name to `analytics.events_url` from `site_config.json`. |
 | Stripe prices | `STRIPE_PRICE_<PLAN>_<INTERVAL>` (for example `STRIPE_PRICE_GROWTH_YEARLY`), or `stripe_price_monthly` / `stripe_price_yearly` in `site_config.json`. |
 | Market & location signals | Checks every `SIGNALS_INTERVAL_MIN` minutes (default 60). Set `SCM_DISABLE_SIGNALS=1` to turn them off. |
 | AI news analysis | `SIGNALS_AI_DAILY_LIMIT` caps calls a day (default 40). `SIGNALS_AI_MODEL` sets the model (default `claude-opus-5-5`). Only public headlines and place names are sent. |
@@ -110,9 +121,11 @@ On a hosting provider, set the same names in its secret manager instead. `SECURI
 cd backend
 .venv/bin/python -m app.accounts.privacy_cli privacy-requests        # verified requests waiting for you
 .venv/bin/python -m app.accounts.privacy_cli export-user EMAIL       # what we hold about someone
-.venv/bin/python -m app.accounts.privacy_cli delete-user EMAIL       # erase them
+.venv/bin/python -m app.accounts.privacy_cli delete-user EMAIL       # erase them (shows what will go, then asks you to type the address again)
 .venv/bin/python -m app.accounts.privacy_cli complete REQUEST_ID
 ```
+
+The tool works directly on the data folder and only runs as the operating-system account that owns it.
 
 ## Layout
 
@@ -126,22 +139,24 @@ backend/
     config.py              settings that are not secret (site_config.json and environment variables)
     database.py            per-organization databases (data/orgs/org_<id>.db)
     background.py          background jobs: hourly upkeep, daily digest, signal checks
+    deferred.py            bounded background workers for work finished after a request is answered
     security/              every protection shared by the whole app (see SECURITY.md)
       credentials.py       API keys and passwords: where they are stored, how they are read, the command line
       outbound_http.py     the only place that calls other services: allow-listed hosts, HTTPS only
       request_guards.py    forged-request check, request size limit, browser security headers
-      rate_limiting.py     limits on sign-in attempts, sign-ups, demos, emails and public forms
+      rate_limiting.py     limits on sign-in attempts, sign-ups, demos, emails, emailed links and API calls
       validation.py        checks on email addresses and names
       storage.py           keeps the data folder readable by the server's own user only
+      log_safety.py        keeps tokens and forged lines out of logs and the operator's terminal
     api/                   HTTP endpoints only
-      auth.py              sign-up, sign-in, demo, password reset, invitations
+      auth.py              two-step sign-up, sign-in, demo, password reset, invitations
       planning.py          dashboard, inventory, forecasts, suppliers, purchase orders, assistant
       settings.py          account, team, billing, data import, export, deletion
       public.py            site settings, privacy requests, unsubscribe, cookie consent, Stripe webhook
       signals.py           signals, adjustments, location places
       dependencies.py      signed-in user, role checks, session cookie
     accounts/
-      users.py             organizations, users, sessions, tokens, consents (central app.db)
+      users.py             organizations, users, sessions, one-time links, team rules, consents (central app.db)
       passwords.py         password rules and scrypt hashing
       billing.py           Stripe subscriptions, refunds, webhooks
       demo.py              try-without-signing-up demo organizations (24 h, auto-deleted)
@@ -166,21 +181,24 @@ backend/
       store.py             saved signals and adjustments: list, apply, dismiss
       common.py            shared date and label helpers
     notifications/
-      mailer.py            SMTP / development outbox, unsubscribe headers
+      mailer.py            SMTP (or, in local development only, saved files), unsubscribe headers
+      outbox.py            development helper: print the links in saved emails
       stock_digest.py      daily stock-alert digest
   tests/                   security and behaviour tests (python -m unittest)
 frontend/src/
-  App.tsx                  routing, sign-in gating, page titles, focus management
+  App.tsx                  routing, sign-in gating, page titles, focus management, page-view counting
   api/                     HTTP client and data types
   state/                   app context and role permissions
   hooks/                   data loading, theme colours
-  utils/                   formatting, labels, named symbols (symbols.ts), link checks (safeLinks.ts), cookie consent
+  utils/                   formatting, labels, named symbols (symbols.ts), link checks (safeLinks.ts), cookie consent,
+                           emailed-link tokens (linkToken.ts), first-party page counts (analytics.ts)
   components/              shared building blocks (badges, chart frame, form fields, cookie banner...)
   layout/                  signed-in and public page frames, navigation
   pages/app/               dashboard, inventory, signals, forecasts, suppliers, purchase orders, assistant
   pages/settings/          settings page and one file per tab
-  pages/public/            landing, pricing, sign-in, privacy requests, unsubscribe
+  pages/public/            landing, pricing, sign-in and sign-up, privacy requests, unsubscribe
   pages/legal/             one file per legal page
+.github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor
 .gitattributes, .gitignore line endings under Git, and what must never be committed
 .vscode/                   VS Code tasks (run, test), debugging and recommended extensions

@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from ..config import RETENTION_DAYS, SESSION_DAYS, TOKEN_HOURS
-from ..database import DATA_DIR, delete_org_files
+from ..database import DATA_DIR, delete_org_files, org_files
 from . import passwords
 
 log = logging.getLogger("accounts")
@@ -420,7 +420,9 @@ def activate_from_link(token: str, purpose: str, password_hash: str, name: str |
         link = c.execute(
             "SELECT user_id, expires_at FROM tokens WHERE token_hash=? AND purpose=?", (_hash_token(token), purpose)
         ).fetchone()
-        person = link and c.execute("SELECT id, org_id, email, status FROM users WHERE id=?", (link["user_id"],)).fetchone()
+        person = (
+            link and c.execute("SELECT id, org_id, email, status FROM users WHERE id=?", (link["user_id"],)).fetchone()
+        )
         if not person or person["status"] != "invited" or link["expires_at"] < iso(now()):
             raise LinkInvalid
         if c.execute("SELECT 1 FROM users WHERE email=? AND status='active'", (person["email"],)).fetchone():
@@ -531,3 +533,21 @@ def purge_expired() -> None:
         )
     for org_id in unfinished:
         delete_org_files(org_id)
+    delete_leftover_org_files()
+
+
+def delete_leftover_org_files() -> int:
+    """Remove data files that belong to no organization. Returns how many were removed.
+
+    Deleting an organization removes its files at once. This sweep is the safety net behind that: a
+    request or a background check that was still running at that moment could have created a file again.
+    An organization's row always exists before its files and its ID is never reused, so a file whose
+    organization cannot be found (checked again for each file, just before deleting) is always a leftover."""
+    removed = 0
+    for org_id, path in org_files():
+        if one("SELECT 1 AS yes FROM organizations WHERE id=?", (org_id,)) is None:
+            path.unlink(missing_ok=True)
+            removed += 1
+    if removed:
+        log.info("Removed %d leftover data files of deleted organizations", removed)
+    return removed

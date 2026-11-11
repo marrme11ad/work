@@ -1,4 +1,5 @@
 // Hash-based routing (#/inventory, #/legal/privacy ...), sign-in gating and page titles.
+// Tokens from emailed links are taken out of the address as soon as a page opens (utils/linkToken.ts).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from './api/client'
 import type { Site, User } from './api/types'
@@ -15,13 +16,16 @@ import Signals from './pages/app/Signals'
 import Suppliers from './pages/app/Suppliers'
 import { LegalPage } from './pages/legal'
 import { legalTitle } from './pages/legal/titles'
-import { AcceptInvite, Forgot, Login, Reset, Signup } from './pages/public/Auth'
+import { AcceptInvite, FinishSignup, Forgot, Login, Reset, Signup } from './pages/public/Auth'
 import Home from './pages/public/Home'
 import Pricing from './pages/public/Pricing'
 import { PrivacyRequest, VerifyPrivacyRequest } from './pages/public/PrivacyRequest'
 import Unsubscribe from './pages/public/Unsubscribe'
 import SettingsPage from './pages/settings/SettingsPage'
 import { AppContext, type Go } from './state/appContext'
+import { countPageView, pageName } from './utils/analytics'
+import { analyticsAllowed, CONSENT_CHANGED } from './utils/cookieConsent'
+import { linkToken, takeLinkToken } from './utils/linkToken'
 import { DOT } from './utils/symbols'
 
 const APP_ROUTES = new Set(NAV.map(n => n.route))
@@ -29,10 +33,13 @@ const APP_ROUTES = new Set(NAV.map(n => n.route))
 const SIGNED_OUT_ONLY = new Set(['', 'login', 'signup', 'forgot'])
 
 function useHashRoute(): [string, Go] {
-  const read = () => window.location.hash.replace(/^#\/?/, '')
+  const read = () => takeLinkToken(window.location.hash.replace(/^#\/?/, ''))
   const [route, setRoute] = useState(read)
+  const [, setAddressChanges] = useState(0)
   useEffect(() => {
-    const onHash = () => setRoute(read())
+    // Counting every address change makes the page draw again even when the route stays the same. That
+    // happens when an emailed link is opened on the page it leads to: its token is not part of the route.
+    const onHash = () => { setRoute(read()); setAddressChanges(n => n + 1) }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -45,6 +52,7 @@ function titleFor(base: string, param: string | undefined, product: string): str
   const pub: Record<string, string> = {
     '': product, login: 'Sign in', signup: 'Create account', forgot: 'Reset password', reset: 'New password',
     invite: 'Join your team', pricing: 'Pricing', 'privacy-request': 'Privacy request', unsubscribe: 'Email preferences',
+    'finish-signup': 'Finish creating your account',
   }
   const t = nav ?? (base === 'legal' ? legalTitle(param ?? '') : pub[base]) ?? product
   return t === product ? product : `${t} ${DOT} ${product}`
@@ -94,6 +102,16 @@ export default function App() {
 
   useEffect(() => { if (site) document.title = titleFor(base, param, site.product_name) }, [base, param, site])
 
+  // Count the page view, by name only and only for visitors who agreed (utils/analytics.ts)
+  const page = pageName(route)
+  useEffect(() => {
+    if (!site) return
+    const count = () => countPageView(site, page, analyticsAllowed(site))
+    count()
+    window.addEventListener(CONSENT_CHANGED, count) // someone who has just agreed is counted on this page too
+    return () => window.removeEventListener(CONSENT_CHANGED, count)
+  }, [page, site])
+
   const ctx = useMemo(() => site && { user: user ?? null, site, go, refreshUser }, [site, user, go, refreshUser])
   if (!ctx || user === undefined) return <div className="empty" role="status">Loading&hellip;</div>
 
@@ -101,10 +119,12 @@ export default function App() {
     switch (base) {
       case 'legal': return <LegalPage page={param ?? 'terms'} />
       case 'pricing': return <Pricing />
-      case 'privacy-request': return param?.startsWith('verify/') ? <VerifyPrivacyRequest token={param.slice(7)} /> : <PrivacyRequest />
-      case 'unsubscribe': return <Unsubscribe token={param ?? ''} />
-      case 'invite': return <AcceptInvite token={param ?? ''} />
-      case 'reset': return <Reset token={param ?? ''} />
+      case 'privacy-request':
+        return param === 'verify' ? <VerifyPrivacyRequest token={linkToken('privacy-request/verify')} /> : <PrivacyRequest />
+      case 'unsubscribe': return <Unsubscribe token={linkToken('unsubscribe')} />
+      case 'invite': return <AcceptInvite token={linkToken('invite')} />
+      case 'reset': return <Reset token={linkToken('reset')} />
+      case 'finish-signup': return <FinishSignup token={linkToken('finish-signup')} />
       case 'login': return <Login />
       case 'signup': return <Signup />
       case 'forgot': return <Forgot />

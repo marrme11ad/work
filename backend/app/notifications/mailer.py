@@ -16,16 +16,14 @@ Security:
 - Callers pass the HTML body already built. Anything in it that came from a person or from data
   (names, product names, headlines) must be escaped with html.escape by the caller.
 - Where the answer to a request must not show whether an email was sent (sign-up, forgotten password),
-  callers use send_soon: the email leaves from a background thread, so the request takes the same time
-  either way.
+  the caller sends from a background worker (see deferred.py), so the request takes the same time
+  either way. It calls check_configured first, to fail at once if email cannot work at all.
 """
 
 import html
 import logging
-import queue
 import smtplib
 import ssl
-import threading
 from datetime import timedelta
 from email.message import EmailMessage
 from email.utils import make_msgid
@@ -42,11 +40,12 @@ IMPLICIT_TLS_PORT = 465  # this port is encrypted from the first byte; other por
 SEPARATOR = " \N{MIDDLE DOT} "  # shown between footer links
 
 
-MAX_WAITING_EMAILS = 500  # emails queued by send_soon; beyond this new ones are dropped, not piled up
+class EmailNotSent(Exception):
+    """The email did not leave. The API answers "503 Service Unavailable" (see main.py)."""
 
 
-class EmailNotConfigured(Exception):
-    """No mail server is set up, so the email could not be sent."""
+class EmailNotConfigured(EmailNotSent):
+    """No mail server is set up, so no email can be sent at all."""
 
 
 def check_configured() -> None:
@@ -128,53 +127,18 @@ def send(
 
     check_configured()
     if SMTP_HOST:
-        _deliver(message)
+        try:
+            _deliver(message)
+        except (OSError, smtplib.SMTPException) as problem:
+            # Only the kind of problem is logged: the full error can contain the recipient's address
+            log.error("The mail server did not take an email (%s)", type(problem).__name__)
+            raise EmailNotSent from None
         log.info("Sent an email")
     else:
         OUTBOX.mkdir(parents=True, exist_ok=True)
         path = OUTBOX / f"{now().strftime('%Y%m%d-%H%M%S-%f')}.eml"
         path.write_bytes(bytes(message))
         log.warning("No mail server is set, so the email was saved to %s", path)
-
-
-# ---------------------------------------------------------------- sending without making the request wait
-
-_waiting: queue.Queue = queue.Queue(maxsize=MAX_WAITING_EMAILS)
-_sender_started = threading.Lock()
-_sender: threading.Thread | None = None
-
-
-def _send_waiting_emails() -> None:
-    while True:
-        arguments, options = _waiting.get()
-        try:
-            send(*arguments, **options)
-        except Exception:
-            log.exception("A queued email could not be sent")  # the message itself is never logged
-        finally:
-            _waiting.task_done()
-
-
-def send_soon(*arguments, **options) -> None:
-    """Like send, but returns at once and delivers from a background thread.
-
-    Raises EmailNotConfigured straight away if email cannot work at all. Later delivery problems are
-    logged, because the request has already been answered."""
-    global _sender
-    check_configured()
-    with _sender_started:
-        if _sender is None or not _sender.is_alive():
-            _sender = threading.Thread(target=_send_waiting_emails, name="email-sender", daemon=True)
-            _sender.start()
-    try:
-        _waiting.put_nowait((arguments, options))
-    except queue.Full:
-        log.error("Too many emails are waiting to be sent, so one was dropped")
-
-
-def wait_until_sent() -> None:
-    """Block until every email queued by send_soon has been handled. Used by tests and command-line tools."""
-    _waiting.join()
 
 
 def purge_outbox() -> None:

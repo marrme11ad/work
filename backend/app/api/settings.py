@@ -3,8 +3,8 @@
 import calendar
 import html
 import logging
+import sqlite3
 from datetime import datetime, timedelta
-
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -128,14 +128,22 @@ def _send_invite(user: dict, invitee_id: int, email: str, role: str) -> None:
 
 @router.post("/users/invite", dependencies=demo_off)
 def invite(body: Invite, user: dict = Depends(admin)):
+    """Invite an address to this team.
+
+    The only thing an admin can learn here is what is already in their own team. Whether the address
+    has an account in another organization is never revealed: the invitation is created and emailed
+    either way, and only the person who receives it finds out (see auth.accept_invite)."""
     if body.role not in ROLES:
         raise HTTPException(422, "Unknown role")
     email = validation.email(body.email)
     rate_limiting.emails_per_recipient.check(f"invitations sent by user {user['id']}")
-    if users.one("SELECT id FROM users WHERE email=?", (email,)):
-        raise HTTPException(409, "This email already has an account")
-    uid = users.create_user(user["org_id"], email, body.role)
-    _send_invite(user, uid, email, body.role)
+    rate_limiting.emails_per_recipient.check(email)
+    mailer.check_configured()  # don't leave an invitation behind that could never be emailed
+    try:
+        invitee_id = users.create_user(user["org_id"], email, body.role)
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "This person is already in your team or has an invitation waiting") from None
+    _send_invite(user, invitee_id, email, body.role)
     return {"ok": True}
 
 
@@ -145,6 +153,7 @@ def resend_invite(user_id: RowId, user: dict = Depends(admin)):
     if not invitee:
         raise HTTPException(404, "No pending invitation for this user")
     rate_limiting.emails_per_recipient.check(f"invitations sent by user {user['id']}")
+    rate_limiting.emails_per_recipient.check(invitee["email"])
     _send_invite(user, invitee["id"], invitee["email"], invitee["role"])
     return {"ok": True}
 
@@ -253,6 +262,7 @@ def checkout(body: Subscribe, user: dict = Depends(admin)):
     _check_plan(body)
     if not billing.configured():
         raise HTTPException(409, "Payments aren't connected")
+    rate_limiting.billing_actions_per_organization.check(str(user["org_id"]))
     return {"url": _stripe(lambda: billing.create_checkout(_org(user), user, body.plan, body.interval))}
 
 
@@ -298,6 +308,7 @@ def subscribe(body: Subscribe, user: dict = Depends(admin)):
 
 @router.post("/billing/cancel", dependencies=demo_off)
 def cancel_subscription(user: dict = Depends(admin)):
+    rate_limiting.billing_actions_per_organization.check(str(user["org_id"]))
     if billing.configured():
         _stripe(lambda: billing.set_cancel_at_period_end(_org(user), True))
     else:
@@ -311,6 +322,7 @@ def cancel_subscription(user: dict = Depends(admin)):
 
 @router.post("/billing/resume", dependencies=demo_off)
 def resume_subscription(user: dict = Depends(admin)):
+    rate_limiting.billing_actions_per_organization.check(str(user["org_id"]))
     if billing.configured():
         _stripe(lambda: billing.set_cancel_at_period_end(_org(user), False))
     else:

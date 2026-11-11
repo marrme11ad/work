@@ -38,7 +38,8 @@ export default function PrivacyPolicy() {
           <tr><td>Consent records</td><td>Which document or choice you agreed to, the version and the date. No IP address or device data.</td><td>You</td></tr>
           <tr><td>Email preferences</td><td>Whether daily stock alerts are on</td><td>You</td></tr>
           <tr><td>Business data (as processor)</td><td>Products, sales, inventory, suppliers and purchase orders, including any supplier contact emails a customer chooses to add</td><td>Customer organizations</td></tr>
-          <tr><td>Analytics (only with consent)</td><td>Page visited, referring site, browser, operating system, device type and country. {site.analytics.provider} does not use cookies or store IP addresses.</td><td>Your browser</td></tr>
+          <tr><td>Analytics (only with consent)</td><td>The name of the page visited (never its full address), and the browser, operating system, device type and country that {site.analytics.provider} works out
+            from the request. No referring site is passed on. {site.analytics.provider} does not use cookies or store IP addresses.</td><td>Your browser</td></tr>
           <tr><td>Security logs</td><td>Our hosting infrastructure records IP addresses and request times to protect the Service. Kept for no more than 30 days.</td><td>Your browser</td></tr>
           <tr><td>Privacy requests</td><td>Your email address, the type of request and anything you write in it</td><td>You</td></tr>
           <tr><td>Billing (paying customers)</td><td>We store only Stripe's customer and subscription IDs, your plan, renewal date and whether the last payment succeeded.
@@ -94,7 +95,9 @@ export default function PrivacyPolicy() {
           <tr><td>Sign-in sessions</td><td>14 days</td></tr>
           <tr><td>Demo sessions</td><td>24 hours, or until you click End demo. The demo company and everything done in it are then deleted.
             A demo collects no name, email or other details about you.</td></tr>
-          <tr><td>Password reset / invitation links</td><td>1 hour / 72 hours</td></tr>
+          <tr><td>Password reset / invitation / sign-up links</td><td>1 hour / 72 hours / 24 hours</td></tr>
+          <tr><td>Sign-ups that were never finished</td><td>If you ask to create an account but don't open the emailed link, the name, company
+            and email address you entered are deleted after 2 days.</td></tr>
           <tr><td>Consent records</td><td>For as long as we need to show consent was given. Unlinked from your identity when your account is deleted.</td></tr>
           <tr><td>Privacy requests</td><td>24 months after we complete them. Unconfirmed requests: 30 days.</td></tr>
           <tr><td>Backups</td><td>Overwritten within <Value v="[FILL IN: e.g. 35] days" /></td></tr>

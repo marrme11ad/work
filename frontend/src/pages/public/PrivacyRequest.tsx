@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import { Field, FormError } from '../../components/FormFields'
+import OpenLinkAgain from '../../components/OpenLinkAgain'
 import { useApp } from '../../state/appContext'
 
 const KINDS = [
@@ -71,12 +72,13 @@ export function PrivacyRequest() {
 export function VerifyPrivacyRequest({ token }: { token: string }) {
   const [state, setState] = useState<'idle' | 'done' | string>('idle')
   const confirm = async () => {
-    try { await api.post(`/privacy/verify/${token}`); setState('done') } catch (e) { setState((e as Error).message) }
+    try { await api.post('/privacy/verify', { token }); setState('done') } catch (e) { setState((e as Error).message) }
   }
   return (
     <div className="auth-card card">
       <h1>Confirm your privacy request</h1>
-      {state === 'idle' && <><p>Confirm that you made this request, and we'll start working on it.</p>
+      {!token && <OpenLinkAgain />}
+      {token && state === 'idle' && <><p>Confirm that you made this request, and we'll start working on it.</p>
         <button className="btn primary" onClick={confirm}>Confirm request</button></>}
       {state === 'done' && <p role="status">Thanks, your request is confirmed. We'll reply by email within one month.</p>}
       {state !== 'idle' && state !== 'done' && <FormError error={state} />}

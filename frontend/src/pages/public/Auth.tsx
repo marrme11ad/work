@@ -1,8 +1,13 @@
-// Sign in, create account, reset password and accept an invitation.
+// Sign in, create an account (two steps: ask for a link, then finish from the email), reset a password
+// and accept an invitation.
+//
+// Pages opened from an emailed link receive its token as a prop. The token never stays in the address
+// bar (see utils/linkToken.ts) and is sent to the server in the request body.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, api } from '../../api/client'
 import DemoButton from '../../components/DemoButton'
 import { Field, FormError } from '../../components/FormFields'
+import OpenLinkAgain from '../../components/OpenLinkAgain'
 import { useApp } from '../../state/appContext'
 
 function AuthCard({ title, children }: { title: string; children: ReactNode }) {
@@ -60,36 +65,79 @@ export function Login() {
   )
 }
 
+/** Step 1: ask for a link. The answer is the same for every address, so it can't show who has an account. */
 export function Signup() {
-  const { go, refreshUser } = useApp()
-  const [f, setF] = useState({ company: '', name: '', email: '', password: '' })
-  const [terms, setTerms] = useState(false)
-  const [age, setAge] = useState(false)
+  const [f, setF] = useState({ company: '', name: '', email: '' })
+  const [sentTo, setSentTo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
   const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!terms || !age) { setError('Please tick both boxes to continue.'); return }
-    setBusy(true); setError(null)
-    try {
-      await api.post('/auth/signup', { ...f, accept_terms: terms, confirm_age: age })
-      await refreshUser(); go('dashboard')
-    } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+    e.preventDefault(); setBusy(true); setError(null)
+    try { await api.post('/auth/signup', f); setSentTo(f.email) }
+    catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+  }
+  if (sentTo) {
+    return (
+      <AuthCard title="Check your inbox">
+        <p role="status">We've emailed <b>{sentTo}</b> a link for the next step. It works for 24 hours.</p>
+        <p className="muted">
+          Nothing after a few minutes? Look in your spam folder,
+          or <button className="btn link inline" onClick={() => setSentTo(null)}>try again</button>.
+        </p>
+      </AuthCard>
+    )
   }
   return (
     <AuthCard title="Create your account">
-      <p className="muted">Your account starts with sample data. Import your own any time from Settings.</p>
+      <p className="muted">We'll email you a link to choose your password. Your account starts with sample data.</p>
       <form onSubmit={submit} noValidate>
         <FormError error={error} />
         <Field id="company" label="Company name" autoComplete="organization" value={f.company} onChange={set('company')} required />
         <Field id="name" label="Your name" autoComplete="name" value={f.name} onChange={set('name')} required />
         <Field id="email" label="Work email" type="email" autoComplete="email" value={f.email} onChange={set('email')} required />
-        <Field id="password" label="Password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={f.password} onChange={set('password')} required />
-        <Agreements terms={terms} setTerms={setTerms} age={age} setAge={setAge} />
-        <button className="btn primary full" disabled={busy}>{busy ? 'Creating account...' : 'Create account'}</button>
+        <button className="btn primary full" disabled={busy}>{busy ? 'Sending...' : 'Email me a link'}</button>
       </form>
       <p>Already have an account? <a href="#/login">Sign in</a></p>
+    </AuthCard>
+  )
+}
+
+/** Step 2: opened from the emailed link. Choosing a password here proves the address belongs to this person. */
+export function FinishSignup({ token }: { token: string }) {
+  const { go, refreshUser } = useApp()
+  const [info, setInfo] = useState<{ email: string; name: string; company: string } | null>(null)
+  const [password, setPassword] = useState('')
+  const [terms, setTerms] = useState(false)
+  const [age, setAge] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (token) api.post<typeof info>('/auth/signup-info', { token }).then(setInfo).catch(e => setError(e.message))
+  }, [token])
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!terms || !age) { setError('Please tick both boxes to continue.'); return }
+    setBusy(true); setError(null)
+    try {
+      await api.post('/auth/finish-signup', { token, password, accept_terms: terms, confirm_age: age })
+      await refreshUser(); go('dashboard')
+    } catch (err) { setError((err as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <AuthCard title="Finish creating your account">
+      {!token && <OpenLinkAgain />}
+      {info && <p>You're creating <b>{info.company}</b> as <b>{info.name}</b>. Import your own data any time from Settings.</p>}
+      <FormError error={error} />
+      {info && (
+        <form onSubmit={submit} noValidate>
+          <Field id="email" label="Work email" type="email" autoComplete="username" value={info.email} readOnly />
+          <Field id="password" label="Password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={password} onChange={e => setPassword(e.target.value)} required />
+          <Agreements terms={terms} setTerms={setTerms} age={age} setAge={setAge} />
+          <button className="btn primary full" disabled={busy}>{busy ? 'Creating account...' : 'Create account'}</button>
+        </form>
+      )}
+      {!info && (!token || error) && <p><a href="#/signup">Sign up again</a> to get a new link.</p>}
     </AuthCard>
   )
 }
@@ -104,7 +152,7 @@ export function Forgot() {
   }
   return (
     <AuthCard title="Reset your password">
-      {sent ? <p role="status">If an account exists for <b>{email}</b>, we've emailed a reset link. It works for 1 hour.</p> : (
+      {sent ? <p role="status">If an account exists for <b>{email}</b>, we've emailed it a reset link. The link works for 1 hour.</p> : (
         <form onSubmit={submit} noValidate>
           <FormError error={error} />
           <Field id="email" label="Work email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
@@ -127,8 +175,10 @@ export function Reset({ token }: { token: string }) {
   }
   return (
     <AuthCard title="Choose a new password">
-      {done ? <><p role="status">Password changed. You've been signed out everywhere else.</p>
-        <button className="btn primary" onClick={() => go('login')}>Sign in</button></> : (
+      {!token && !done && <><OpenLinkAgain /><p><a href="#/forgot">Ask for a new link</a></p></>}
+      {done && <><p role="status">Password changed. You've been signed out everywhere else.</p>
+        <button className="btn primary" onClick={() => go('login')}>Sign in</button></>}
+      {token && !done && (
         <form onSubmit={submit} noValidate>
           <FormError error={error} />
           <Field id="password" label="New password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={password} onChange={e => setPassword(e.target.value)} required />
@@ -141,13 +191,15 @@ export function Reset({ token }: { token: string }) {
 
 export function AcceptInvite({ token }: { token: string }) {
   const { go, refreshUser } = useApp()
-  const [info, setInfo] = useState<{ email: string; role: string; org_name: string } | null>(null)
+  const [info, setInfo] = useState<{ email: string; role: string; org_name: string; already_has_account: boolean } | null>(null)
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [terms, setTerms] = useState(false)
   const [age, setAge] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => { api.get<typeof info>(`/auth/invite/${token}`).then(setInfo).catch(e => setError(e.message)) }, [token])
+  useEffect(() => {
+    if (token) api.post<typeof info>('/auth/invitation', { token }).then(setInfo).catch(e => setError(e.message))
+  }, [token])
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!terms || !age) { setError('Please tick both boxes to continue.'); return }
@@ -159,10 +211,19 @@ export function AcceptInvite({ token }: { token: string }) {
   }
   return (
     <AuthCard title="Join your team">
+      {!token && <OpenLinkAgain />}
       {info && <p>You've been invited to <b>{info.org_name}</b> as <b>{info.role}</b> ({info.email}).</p>}
       <FormError error={error} />
-      {info && (
+      {info?.already_has_account && (
+        <div className="notice" role="note">
+          This email address already has an account, and an address can belong to one organization only.
+          To join <b>{info.org_name}</b>, either ask for an invitation to a different address, or <a href="#/login">sign in</a> and
+          delete your current account (Settings &rarr; Privacy & data), then open this link again.
+        </div>
+      )}
+      {info && !info.already_has_account && (
         <form onSubmit={submit} noValidate>
+          <Field id="email" label="Work email" type="email" autoComplete="username" value={info.email} readOnly />
           <Field id="name" label="Your name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} required />
           <Field id="password" label="Password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={password} onChange={e => setPassword(e.target.value)} required />
           <Agreements terms={terms} setTerms={setTerms} age={age} setAge={setAge} />

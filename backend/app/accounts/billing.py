@@ -152,8 +152,13 @@ def _stripe_hosted_page(url) -> str:
     return url
 
 
-def _request(method: str, path: tuple[str, ...], params: dict | None = None) -> dict:
-    """Call the Stripe API: `path` is the part after /v1, as separate segments."""
+def _request(
+    method: str, path: tuple[str, ...], params: dict | None = None, *, idempotency_key: str | None = None
+) -> dict:
+    """Call the Stripe API: `path` is the part after /v1, as separate segments.
+
+    Stripe carries out two requests with the same `idempotency_key` only once. Pass one for anything
+    that moves money, so that a request repeated after a lost answer can never pay out twice."""
     key = credentials.get("STRIPE_SECRET_KEY")
     if not key:
         raise BillingError("Payments aren't configured")
@@ -163,7 +168,7 @@ def _request(method: str, path: tuple[str, ...], params: dict | None = None) -> 
     if body is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded"
     if method == "POST":
-        headers["Idempotency-Key"] = str(uuid.uuid4())
+        headers["Idempotency-Key"] = idempotency_key or str(uuid.uuid4())
     try:
         response = outbound_http.request(
             method, STRIPE_HOST, ("v1", *path), query=query, headers=headers, body=body, timeout=30.0
@@ -509,6 +514,7 @@ def _refund_first_payment(org: dict, subscription_id: str) -> None:
         payment_intent = ((payments.get("data") or [{}])[0].get("payment") or {}).get("payment_intent")
     if not payment_intent:
         raise BillingError("Couldn't find the payment to refund. Please contact support.")
+    payment_intent = _stripe_id(payment_intent)
     _request(
         "POST",
         ("refunds",),
@@ -517,6 +523,7 @@ def _refund_first_payment(org: dict, subscription_id: str) -> None:
             "reason": "requested_by_customer",
             "metadata": {"org_id": org["id"], "policy": "money_back_guarantee"},
         },
+        idempotency_key=f"money-back-{org['id']}-{payment_intent}",
     )
 
 

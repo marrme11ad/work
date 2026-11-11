@@ -3,14 +3,16 @@
 How an account comes to exist:
 
 1. Sign-up asks only for a company, a name and an email address, and emails a link to that address.
-   The answer is the same whether or not the address already has an account, so sign-up cannot be used
-   to find out who is registered.
 2. The link opens a page where the person chooses a password and accepts the terms. Only then does the
    account become active, which proves the address belongs to them. No password is ever stored for an
    address nobody has confirmed.
 
 Invitations work the same way: an admin names an address, and the invited person sets their own password
 from the emailed link.
+
+Nobody can use these pages to find out who has an account. Sign-up and "forgot my password" give the
+same answer for every address, and take the same time, because the handler only checks the input and
+queues the real work (looking the address up, sending the email) for a background worker.
 
 Tokens from emailed links are sent to the server in the request body, never in the address, so they do
 not end up in access logs.
@@ -22,6 +24,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from .. import deferred
 from ..accounts import demo, passwords, users
 from ..config import SESSION_COOKIE, TOKEN_HOURS, site
 from ..database import connect, delete_org_files, org_db_path
@@ -39,6 +42,21 @@ PASSWORD_FIELD = Field(max_length=passwords.MAX_LENGTH)
 NAME_FIELD = Field(min_length=1, max_length=validation.NAME_MAX_LENGTH)
 TOKEN_FIELD = Field(min_length=8, max_length=200)
 ACCOUNT_EMAIL = "You're receiving this because this email address was entered on our sign-up or sign-in page."
+ADDRESS_HAS_ACCOUNT = (
+    "This email address already has an account. Sign in to it instead. To join another team with this "
+    "address, delete that account first (Settings > Privacy), or ask to be invited with a different address."
+)
+# Does the work of sign-up and password-reset requests after they have been answered (see the top of this
+# file). Several threads, so that one request's email being sent never delays the next request's work:
+# a delay like that could be measured from outside.
+after_answering = deferred.Worker("account-requests", threads=4)
+
+
+def _queue(job, *arguments) -> None:
+    """Hand the real work of a request to the background worker, whatever that work turns out to be."""
+    mailer.check_configured()  # fail now, the same way for every address, if email cannot work at all
+    if not after_answering.run_soon(job, *arguments):
+        raise HTTPException(503, "We're busy right now. Please try again in a minute.")
 
 
 class LinkToken(BaseModel):
@@ -79,17 +97,13 @@ def _signed_in_user(user_id: int) -> dict:
 # ---------------------------------------------------------------- sign-up
 
 
+SIGNUP_LINK_DEAD = "This link is invalid or has expired. Sign up again to get a new one."
+
+
 class Signup(BaseModel):
     company: str = NAME_FIELD
     name: str = NAME_FIELD
     email: str = EMAIL_FIELD
-
-
-def _is_unfinished_signup(user: dict) -> bool:
-    """True for someone who asked to sign up but hasn't used their link yet (as opposed to a person an
-    admin invited to an existing team): their organization has no active member."""
-    active = users.one("SELECT COUNT(*) AS n FROM users WHERE org_id=? AND status='active'", (user["org_id"],))
-    return user["status"] == "invited" and active["n"] == 0
 
 
 def _send_signup_link(user_id: int, email: str) -> None:
@@ -105,18 +119,6 @@ def _send_signup_link(user_id: int, email: str) -> None:
         f"<p>Someone, hopefully you, asked to create a {html.escape(product)} account with this email address.</p>"
         f"<p><a href='{link}'>Choose your password and finish</a> within {TOKEN_HOURS['signup']} hours.</p>"
         f"<p>If it wasn't you, ignore this email. No account is created unless the link is used.</p>",
-        reason=ACCOUNT_EMAIL,
-    )
-
-
-def _send_invitation_reminder(email: str) -> None:
-    product = site()["product_name"]
-    mailer.send(
-        email,
-        f"You've already been invited to {product}",
-        f"Someone, hopefully you, tried to create a {product} account with this email address. You have already "
-        f"been invited to join a team there.\n\nLook for the invitation email, or ask the person who invited you "
-        f"to send it again.\n\nIf it wasn't you, you can ignore this email. Nothing has changed.",
         reason=ACCOUNT_EMAIL,
     )
 
@@ -137,24 +139,23 @@ def _send_already_registered(email: str) -> None:
     )
 
 
+def _start_signup(company: str, name: str, email: str) -> None:
+    """The real work of a sign-up request. Runs in the background, after the request was answered."""
+    if users.has_account(email):
+        _send_already_registered(email)
+    else:
+        _send_signup_link(users.start_signup(company, name, email), email)  # no password yet: can't sign in
+
+
 @router.post("/signup")
 def signup(body: Signup, request: Request):
-    """Step 1: email a link to finish signing up. Always answers the same way (see the top of this file)."""
+    """Step 1: email a link to finish signing up. Answers the same way for every address."""
     email = validation.email(body.email)
     company = validation.name(body.company, "Company name")
     name = validation.name(body.name)
     rate_limiting.signup_per_address.check(client_address(request))
     rate_limiting.emails_per_recipient.check(email)
-    existing = users.one("SELECT id, org_id, status FROM users WHERE email=?", (email,))
-    if existing is None:
-        user_id = users.create_user(users.create_org(company), email, "admin", name)  # no password: can't sign in yet
-        _send_signup_link(user_id, email)
-    elif _is_unfinished_signup(existing):
-        _send_signup_link(existing["id"], email)
-    elif existing["status"] == "invited":
-        _send_invitation_reminder(email)
-    else:
-        _send_already_registered(email)
+    _queue(_start_signup, company, name, email)
     return {"ok": True}
 
 
@@ -167,7 +168,7 @@ def _pending_signup(token: str) -> dict:
         (link["user_id"],),
     )
     if not pending or pending["status"] != "invited":
-        raise HTTPException(400, "This link is invalid or has expired. Sign up again to get a new one.")
+        raise HTTPException(400, SIGNUP_LINK_DEAD)
     return pending
 
 
@@ -186,27 +187,31 @@ class FinishSignup(BaseModel):
     confirm_age: bool
 
 
+def _activate(token: str, purpose: str, password: str, dead_link: str, name: str | None = None) -> dict:
+    """Make the person a link belongs to an active user with this password. The link works once."""
+    try:
+        return users.activate_from_link(token, purpose, passwords.hash_password(password), name)
+    except users.LinkInvalid:
+        raise HTTPException(400, dead_link) from None
+    except users.AddressHasAccount:
+        raise HTTPException(409, ADDRESS_HAS_ACCOUNT) from None
+
+
 @router.post("/finish-signup")
 def finish_signup(body: FinishSignup, request: Request, response: Response):
     """Step 2: the person who received the link chooses a password, and the account becomes active."""
     rate_limiting.emailed_links_per_address.check(client_address(request))
     _check_agreements(body.accept_terms, body.confirm_age)
     _check_password(body.password)
-    pending = _pending_signup(body.token)
-    if not users.use_token(body.token, "signup"):  # the link works once
-        raise HTTPException(400, "This link is invalid or has expired. Sign up again to get a new one.")
-    with users.conn() as c:
-        c.execute(
-            "UPDATE users SET password_hash=?, status='active' WHERE id=? AND status='invited'",
-            (passwords.hash_password(body.password), pending["id"]),
-        )
-    _record_signup_consents(pending["id"])
-    delete_org_files(pending["org_id"])  # never start from a leftover file
-    c = connect(org_db_path(pending["org_id"]))
+    _pending_signup(body.token)  # a dead link is refused here, before the slow password hashing
+    person = _activate(body.token, "signup", body.password, SIGNUP_LINK_DEAD)
+    _record_signup_consents(person["id"])
+    delete_org_files(person["org_id"])  # never start from a leftover file
+    c = connect(org_db_path(person["org_id"]))
     sample_data.load(c)  # start with sample data so the app is explorable; replace it via Settings > Data import
     c.close()
-    set_session_cookie(response, users.create_session(pending["id"]))
-    return _signed_in_user(pending["id"])
+    set_session_cookie(response, users.create_session(person["id"]))
+    return _signed_in_user(person["id"])
 
 
 # ---------------------------------------------------------------- sign-in and sign-out
@@ -285,26 +290,33 @@ class Forgot(BaseModel):
     email: str = EMAIL_FIELD
 
 
+def _send_reset_link(email: str) -> None:
+    """The real work of a "forgot my password" request. Runs in the background, after the request was answered."""
+    user = users.one("SELECT id, email FROM users WHERE email=? AND status='active'", (email,))
+    if not user:
+        return
+    users.revoke_tokens("reset", user["id"])  # only the newest link works
+    link = f"{site()['public_url']}/#/reset/{users.create_token('reset', user_id=user['id'])}"
+    mailer.send(
+        user["email"],
+        f"Reset your {site()['product_name']} password",
+        f"Someone asked to reset the password for this account. If it was you, open this link "
+        f"within 1 hour:\n\n{link}\n\nIf it wasn't you, ignore this email; your password won't change.",
+        f"<p>Someone asked to reset the password for this account. If it was you, "
+        f"<a href='{link}'>choose a new password</a> within 1 hour.</p>"
+        f"<p>If it wasn't you, ignore this email; your password won't change.</p>",
+        reason="You're receiving this because a password reset was requested for your account.",
+    )
+
+
 @router.post("/forgot")
 def forgot(body: Forgot, request: Request):
-    email = body.email.strip().lower()
+    """Email a reset link if the address has an account. Answers the same way for every address."""
+    email = validation.email(body.email)
     rate_limiting.public_forms_per_address.check(client_address(request))
     rate_limiting.emails_per_recipient.check(email)
-    user = users.one("SELECT * FROM users WHERE email=? AND status='active'", (email,))
-    if user:
-        users.revoke_tokens("reset", user["id"])  # only the newest link works
-        link = f"{site()['public_url']}/#/reset/{users.create_token('reset', user_id=user['id'])}"
-        mailer.send(
-            user["email"],
-            f"Reset your {site()['product_name']} password",
-            f"Someone asked to reset the password for this account. If it was you, open this link "
-            f"within 1 hour:\n\n{link}\n\nIf it wasn't you, ignore this email; your password won't change.",
-            f"<p>Someone asked to reset the password for this account. If it was you, "
-            f"<a href='{link}'>choose a new password</a> within 1 hour.</p>"
-            f"<p>If it wasn't you, ignore this email; your password won't change.</p>",
-            reason="You're receiving this because a password reset was requested for your account.",
-        )
-    return {"ok": True}  # same response either way, so this can't be used to discover accounts
+    _queue(_send_reset_link, email)
+    return {"ok": True}
 
 
 class Reset(BaseModel):
@@ -352,16 +364,27 @@ def reset(body: Reset, request: Request):
 # ---------------------------------------------------------------- invitations
 
 
+INVITATION_DEAD = "This invitation is invalid or has expired. Ask your admin to send a new one."
+
+
 @router.post("/invitation")
 def invitation_info(body: LinkToken, request: Request):
     """What the join page shows: who invited this address, and to which team."""
     rate_limiting.emailed_links_per_address.check(client_address(request))
     invitation = users.peek_token(body.token, "invite")
-    if not invitation:
-        raise HTTPException(404, "This invitation is invalid or has expired. Ask your admin to send a new one.")
-    return users.one(
-        "SELECT u.email, u.role, o.name AS org_name FROM users u JOIN organizations o ON o.id=u.org_id WHERE u.id=?",
+    invited = invitation and users.one(
+        "SELECT u.email, u.role, u.status, o.name AS org_name FROM users u "
+        "JOIN organizations o ON o.id=u.org_id WHERE u.id=?",
         (invitation["user_id"],),
+    )
+    if not invited or invited["status"] != "invited":
+        raise HTTPException(404, INVITATION_DEAD)
+    # Shown only to someone who holds the link from the invitation email, that is, the address's owner
+    return dict(
+        email=invited["email"],
+        role=invited["role"],
+        org_name=invited["org_name"],
+        already_has_account=users.has_account(invited["email"]),
     )
 
 
@@ -379,14 +402,9 @@ def accept_invite(body: AcceptInvite, request: Request, response: Response):
     _check_agreements(body.accept_terms, body.confirm_age)
     name = validation.name(body.name)
     _check_password(body.password)
-    invitation = users.use_token(body.token, "invite")
-    if not invitation:
-        raise HTTPException(400, "This invitation is invalid or has expired")
-    with users.conn() as c:
-        c.execute(
-            "UPDATE users SET name=?, password_hash=?, status='active' WHERE id=? AND status='invited'",
-            (name, passwords.hash_password(body.password), invitation["user_id"]),
-        )
-    _record_signup_consents(invitation["user_id"])
-    set_session_cookie(response, users.create_session(invitation["user_id"]))
+    if not users.peek_token(body.token, "invite"):  # a dead link is refused before the slow password hashing
+        raise HTTPException(400, INVITATION_DEAD)
+    person = _activate(body.token, "invite", body.password, INVITATION_DEAD, name)
+    _record_signup_consents(person["id"])
+    set_session_cookie(response, users.create_session(person["id"]))
     return {"ok": True}

@@ -170,12 +170,16 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
     # generated with them: tokens, salts and IDs use the `secrets` module (see accounts/).
     rng = random.Random(as_of.toordinal() if rng_seed is None else rng_seed)  # nosec B311
 
+    # Start clean. Nothing of the previous data set stays behind: not its products and orders, and not
+    # the watched places, signals, adjustments and check history that referred to them.
     conn.executescript("""
         DROP TABLE IF EXISTS po_lines; DROP TABLE IF EXISTS purchase_orders; DROP TABLE IF EXISTS sales;
         DROP TABLE IF EXISTS inventory; DROP TABLE IF EXISTS supplier_products; DROP TABLE IF EXISTS products;
         DROP TABLE IF EXISTS suppliers; DROP TABLE IF EXISTS locations; DROP TABLE IF EXISTS meta;
+        DROP TABLE IF EXISTS adjustments; DROP TABLE IF EXISTS signals; DROP TABLE IF EXISTS signal_runs;
+        DROP TABLE IF EXISTS location_places;
     """)
-    init_schema(conn)
+    init_schema(conn)  # creates every table again, empty
     conn.execute("INSERT INTO meta VALUES ('as_of', ?)", (as_of.isoformat(),))
 
     for lid, name, typ, city, _ in LOCATIONS:
