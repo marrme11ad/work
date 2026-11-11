@@ -10,6 +10,7 @@ from unittest import mock
 from app.planning import data_import
 from app.security import credentials, outbound_http
 from app.signals import source_cache, sources
+from tests.support import API_KEY
 
 EMPTY_JSON = outbound_http.Response(200, b"{}")
 
@@ -67,7 +68,7 @@ class SourceRequestTest(unittest.TestCase):
         self.assertLessEqual(hosts, outbound_http.ALLOWED_HOSTS)
 
     def test_an_api_key_is_sent_but_never_stored_in_the_cache(self):
-        secret = "open-meteo-commercial-key-123456"
+        secret = API_KEY
         credentials.forget()
         credentials.store("OPEN_METEO_API_KEY", secret)
         self.addCleanup(credentials.forget)

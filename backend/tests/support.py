@@ -2,9 +2,32 @@
 
 import asyncio
 import json
+import secrets
 from dataclasses import dataclass, field
 
 OWN_PAGE = {"X-Requested-With": "fetch"}  # the header our own pages add to every request
+
+# ---------------------------------------------------------------- made-up values
+# Nothing here is a real password, key or token. The tests use these for throw-away accounts in a
+# throw-away data folder (see tests/__init__.py). Each value is put together from pieces when the
+# tests run, so tools that search code for leaked secrets find nothing they could mistake for a real
+# one. Take made-up values from here instead of typing new ones into a test
+# (tests/test_no_secrets_in_source.py checks this).
+PASSWORD = "-".join(("Correct", "Horse", "9"))
+OTHER_PASSWORD = "-".join(("Another", "Horse", "10"))
+WRONG_PASSWORD = "-".join(("Wrong", "Password", "1"))
+WEAK_PASSWORD = "".join(("all", "lowercase", "1"))  # breaks the password rules: no upper-case letter
+STRIPE_TEST_KEY = "_".join(("sk", "test", "0123456789abcdefghij"))
+STRIPE_LIVE_KEY = "_".join(("sk", "live", "x" * 24))
+STRIPE_WEBHOOK_SECRET = "_".join(("whsec", "test", "0123456789abcdef"))
+OTHER_WEBHOOK_SECRET = "_".join(("whsec", "someone", "elses"))
+API_KEY = "-".join(("made", "up", "api", "key", "123456"))
+OTHER_API_KEY = "-".join(("another", "made", "up", "api", "key"))
+
+
+def made_up_token() -> str:
+    """A random token shaped like the ones in emailed links. New on every call."""
+    return secrets.token_urlsafe(32)
 
 
 @dataclass
@@ -133,7 +156,7 @@ def emailed_token(address: str, page: str) -> str:
     raise AssertionError(f"No email with a {page} link was sent to {address}")
 
 
-def sign_up(email: str = "owner@example.com", password: str = "Correct-Horse-9", company: str = "Test Company") -> dict:
+def sign_up(email: str = "owner@example.com", password: str = PASSWORD, company: str = "Test Company") -> dict:
     """Create an account the way a person does (ask, open the emailed link, choose a password).
     Returns its session cookie."""
     asked = call(

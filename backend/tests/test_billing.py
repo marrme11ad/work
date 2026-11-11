@@ -11,15 +11,10 @@ from unittest import mock
 from app.accounts import billing, users
 from app.accounts.billing import BillingError
 from app.security import credentials, outbound_http
-from tests.support import fresh_state
-
-WEBHOOK_SECRET = "whsec_test_0123456789abcdef"
-# Not a real key. It is put together from pieces so that tools which look for leaked keys
-# do not mistake this made-up value for one.
-MADE_UP_LIVE_KEY = "sk_" + "live_" + "x" * 24
+from tests.support import OTHER_WEBHOOK_SECRET, STRIPE_LIVE_KEY, STRIPE_TEST_KEY, STRIPE_WEBHOOK_SECRET, fresh_state
 
 
-def _signed(payload: bytes, secret: str = WEBHOOK_SECRET, timestamp: int | None = None) -> str:
+def _signed(payload: bytes, secret: str = STRIPE_WEBHOOK_SECRET, timestamp: int | None = None) -> str:
     timestamp = timestamp or int(time.time())
     signature = hmac.new(secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256).hexdigest()
     return f"t={timestamp},v1={signature}"
@@ -29,8 +24,8 @@ class StripeTestCase(unittest.TestCase):
     def setUp(self):
         fresh_state()
         credentials.forget()
-        credentials.store("STRIPE_SECRET_KEY", "sk_test_0123456789abcdefghij")
-        credentials.store("STRIPE_WEBHOOK_SECRET", WEBHOOK_SECRET)
+        credentials.store("STRIPE_SECRET_KEY", STRIPE_TEST_KEY)
+        credentials.store("STRIPE_WEBHOOK_SECRET", STRIPE_WEBHOOK_SECRET)
         self.addCleanup(credentials.forget)
         self.addCleanup(lambda: credentials.secrets_file().unlink(missing_ok=True))
 
@@ -42,7 +37,7 @@ class RequestTest(StripeTestCase):
             billing._request("GET", ("subscriptions", "sub_1Abc23"), {"expand": ["customer"]})
         method, host, path = send.call_args.args
         self.assertEqual((method, host, path), ("GET", "api.stripe.com", ("v1", "subscriptions", "sub_1Abc23")))
-        self.assertEqual(send.call_args.kwargs["headers"]["Authorization"], "Bearer sk_test_0123456789abcdefghij")
+        self.assertEqual(send.call_args.kwargs["headers"]["Authorization"], f"Bearer {STRIPE_TEST_KEY}")
         self.assertNotIn("sk_test", json.dumps([send.call_args.kwargs["query"], path]))
 
     def test_ids_that_could_change_the_request_path_are_refused(self):
@@ -121,7 +116,7 @@ class WebhookTest(StripeTestCase):
     def test_unsigned_forged_altered_or_old_webhooks_are_refused(self):
         refused = {
             "no signature": (self.PAYLOAD, ""),
-            "wrong secret": (self.PAYLOAD, _signed(self.PAYLOAD, secret="whsec_someone_elses")),
+            "wrong secret": (self.PAYLOAD, _signed(self.PAYLOAD, secret=OTHER_WEBHOOK_SECRET)),
             "altered body": (self.PAYLOAD.replace(b"cus_Abc12345", b"cus_Attacker1"), _signed(self.PAYLOAD)),
             "ten minutes old": (self.PAYLOAD, _signed(self.PAYLOAD, timestamp=int(time.time()) - 600)),
             "not JSON": (b"<xml/>", _signed(b"<xml/>")),
@@ -147,7 +142,7 @@ class WebhookTest(StripeTestCase):
         )  # test key, test event
         with self.assertRaises(BillingError):
             billing.verify_webhook(event(True), _signed(event(True)))
-        credentials.store("STRIPE_SECRET_KEY", MADE_UP_LIVE_KEY)
+        credentials.store("STRIPE_SECRET_KEY", STRIPE_LIVE_KEY)
         with self.assertRaises(BillingError):
             billing.verify_webhook(event(False), _signed(event(False)))
 

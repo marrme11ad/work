@@ -4,10 +4,19 @@ attempt limits and sign-in rules. Each test talks to the real application throug
 import unittest
 from unittest import mock
 
-from tests.support import OWN_PAGE, call, emailed_token, fresh_state, sign_up
+from tests.support import (
+    OWN_PAGE,
+    PASSWORD,
+    WEAK_PASSWORD,
+    WRONG_PASSWORD,
+    call,
+    emailed_token,
+    fresh_state,
+    sign_up,
+)
 
 LOGIN = "/api/auth/login"
-WRONG = dict(email="nobody@example.com", password="Wrong-Password-1")
+WRONG = dict(email="nobody@example.com", password=WRONG_PASSWORD)
 
 
 class ForgedRequestTest(unittest.TestCase):
@@ -111,9 +120,7 @@ class SignInTest(unittest.TestCase):
     def test_sign_up_sign_in_and_session_cookie(self):
         cookies = sign_up("ada@example.com")
         self.assertEqual(call("GET", "/api/auth/me", cookies=cookies).json()["email"], "ada@example.com")
-        reply = call(
-            "POST", LOGIN, headers=OWN_PAGE, json_body=dict(email=" ADA@example.com ", password="Correct-Horse-9")
-        )
+        reply = call("POST", LOGIN, headers=OWN_PAGE, json_body=dict(email=" ADA@example.com ", password=PASSWORD))
         self.assertEqual(reply.status, 200)
         cookie = reply.headers["set-cookie"].lower()
         self.assertIn("httponly", cookie)
@@ -126,7 +133,7 @@ class SignInTest(unittest.TestCase):
         sign_up("grace@example.com")
         stored = users.one("SELECT password_hash FROM users WHERE email='grace@example.com'")["password_hash"]
         self.assertTrue(stored.startswith("scrypt$n=32768,r=8,p=3$"))
-        self.assertNotIn("Correct-Horse-9", stored)
+        self.assertNotIn(PASSWORD, stored)
 
     def test_password_guessing_is_limited_and_padding_the_email_does_not_help(self):
         sign_up("victim@example.com")
@@ -136,7 +143,7 @@ class SignInTest(unittest.TestCase):
                 LOGIN,
                 headers=OWN_PAGE,
                 client=f"198.51.100.{i}",
-                json_body=dict(email=" " * i + "Victim@Example.com", password="Wrong-Password-1"),
+                json_body=dict(email=" " * i + "Victim@Example.com", password=WRONG_PASSWORD),
             ).status
             for i in range(12)
         ]
@@ -150,7 +157,7 @@ class SignInTest(unittest.TestCase):
                 LOGIN,
                 headers=OWN_PAGE,
                 client="198.51.100.77",
-                json_body=dict(email=f"user{i}@example.com", password="Wrong-Password-1"),
+                json_body=dict(email=f"user{i}@example.com", password=WRONG_PASSWORD),
             ).status
             for i in range(32)
         ]
@@ -175,10 +182,10 @@ class SignInTest(unittest.TestCase):
             "POST", "/api/auth/signup", headers=OWN_PAGE, json_body=dict(company="C", name="N", email="new@example.com")
         )
         token = emailed_token("new@example.com", "finish-signup")
-        good = dict(token=token, password="Correct-Horse-9", accept_terms=True, confirm_age=True)
+        good = dict(token=token, password=PASSWORD, accept_terms=True, confirm_age=True)
         for change in (
             dict(password="short"),
-            dict(password="alllowercase1"),
+            dict(password=WEAK_PASSWORD),
             dict(accept_terms=False),
             dict(confirm_age=False),
         ):

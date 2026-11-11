@@ -216,6 +216,7 @@ THIRD_PARTY_NOTICES.md     dependency licences and external services
 - **Database queries.** Write every statement as fixed text with `?` or `:name` placeholders. Never build SQL with f-strings, `+` or `.format()`; a test fails if you do.
 - **Calling other services.** Go through `security/outbound_http.py` and add the host to its allow-list. Do not use `urllib` or `requests` directly.
 - **Secrets.** Add the name to `KNOWN_SECRETS` in `security/credentials.py` and read it with `credentials.get(...)`. Never read keys with `os.environ` and never write them to a file in the project.
+- **Made-up values in tests.** Take the passwords, keys and tokens a test needs from `backend/tests/support.py`. Never type a value shaped like a real key or token into a file, even an invented one: the tools that scan repositories for leaked secrets cannot tell the difference, and a committed value stays in the history. `tests/test_no_secrets_in_source.py` checks every file for this.
 - **Text from people or other services** is validated on the way in (`security/validation.py`) and escaped with `html.escape` wherever it is put into an HTML email. React escapes it in the browser.
 
 ## Before launch

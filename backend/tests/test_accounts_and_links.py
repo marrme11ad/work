@@ -11,6 +11,7 @@ import json
 import sqlite3
 import threading
 import unittest
+import uuid
 from datetime import timedelta
 from unittest import mock
 from urllib.parse import quote
@@ -22,10 +23,19 @@ from app.database import DATA_DIR, connect, org_db_path, org_files
 from app.notifications import mailer
 from app.security import log_safety, rate_limiting
 from app.signals import monitor
-from tests.support import OWN_PAGE, call, emailed_token, emails_to, fresh_state, settle, sign_up
-
-PASSWORD = "Correct-Horse-9"
-NEW_PASSWORD = "Another-Horse-10"
+from tests.support import (
+    OTHER_PASSWORD,
+    OWN_PAGE,
+    PASSWORD,
+    WRONG_PASSWORD,
+    call,
+    emailed_token,
+    emails_to,
+    fresh_state,
+    made_up_token,
+    settle,
+    sign_up,
+)
 
 
 def post(path: str, body: dict, **options):
@@ -138,12 +148,12 @@ class PasswordResetTest(unittest.TestCase):
         older = emailed_token("ada@example.com", "reset")
         post("/api/auth/forgot", dict(email="ada@example.com"))
         newest = emailed_token("ada@example.com", "reset")
-        self.assertEqual(post("/api/auth/reset", dict(token=older, password=NEW_PASSWORD)).status, 400)
-        self.assertEqual(post("/api/auth/reset", dict(token=newest, password=NEW_PASSWORD)).status, 200)
-        self.assertEqual(post("/api/auth/reset", dict(token=newest, password=NEW_PASSWORD)).status, 400)
+        self.assertEqual(post("/api/auth/reset", dict(token=older, password=OTHER_PASSWORD)).status, 400)
+        self.assertEqual(post("/api/auth/reset", dict(token=newest, password=OTHER_PASSWORD)).status, 200)
+        self.assertEqual(post("/api/auth/reset", dict(token=newest, password=OTHER_PASSWORD)).status, 400)
         self.assertEqual(call("GET", "/api/auth/me", cookies=cookies).status, 401)
         self.assertEqual(post("/api/auth/login", dict(email="ada@example.com", password=PASSWORD)).status, 401)
-        self.assertEqual(post("/api/auth/login", dict(email="ada@example.com", password=NEW_PASSWORD)).status, 200)
+        self.assertEqual(post("/api/auth/login", dict(email="ada@example.com", password=OTHER_PASSWORD)).status, 200)
         self.assertIn("password was changed", emails_to("ada@example.com")[0]["subject"])
 
 
@@ -164,7 +174,7 @@ class InvitationTest(unittest.TestCase):
         self.assertTrue(post("/api/auth/invitation", dict(token=token)).json()["already_has_account"])
         accepting = post(
             "/api/auth/accept-invite",
-            dict(token=token, name="Second", password=NEW_PASSWORD, accept_terms=True, confirm_age=True),
+            dict(token=token, name="Second", password=OTHER_PASSWORD, accept_terms=True, confirm_age=True),
         )
         self.assertEqual(accepting.status, 409)
         # Their own account is exactly as it was
@@ -276,7 +286,7 @@ class PublicFormsTest(unittest.TestCase):
 
     def test_a_consent_record_is_kept_only_if_it_matches_the_visitors_own_cookie(self):
         version = site()["legal_versions"]["cookies"]
-        consent_id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        consent_id = str(uuid.uuid4())  # what the browser makes up for a visitor
         record = dict(consent_id=consent_id, analytics=True, version=version)
 
         def cookie(**changes) -> dict:
@@ -368,7 +378,7 @@ class RequestCeilingTest(unittest.TestCase):
 
 class LogSafetyTest(unittest.TestCase):
     def test_a_token_in_an_address_is_masked_before_the_access_log_is_written(self):
-        token = "kV3x-Qm8Zr1TqLw0pYb7NcJd5uFh2Ga9sEo6iXyAtU4"
+        token = made_up_token()
         self.assertEqual(log_safety.hide_tokens(f"/api/email/one-click/{token}"), "/api/email/one-click/[hidden]")
         self.assertEqual(log_safety.hide_tokens("/api/users/12/resend"), "/api/users/12/resend")
         import logging
@@ -507,9 +517,7 @@ class DeletionTest(unittest.TestCase):
         for leftover in (f"{database}-wal", f"{database}-journal", str(database.with_suffix(".importing"))):
             with open(leftover, "wb") as file:
                 file.write(b"private")
-        refused = post(
-            "/api/org/delete", dict(password="Wrong-Password-1", confirm_name="Ada's Company"), cookies=cookies
-        )
+        refused = post("/api/org/delete", dict(password=WRONG_PASSWORD, confirm_name="Ada's Company"), cookies=cookies)
         self.assertEqual(refused.status, 403)
         self.assertEqual(len(org_files()), 4)
         deleted = post("/api/org/delete", dict(password=PASSWORD, confirm_name="Ada's Company"), cookies=cookies)
