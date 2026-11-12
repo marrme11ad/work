@@ -294,7 +294,7 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
             po_id += 1
             lid = rng.choice([1, 2])
             conn.execute(
-                "INSERT INTO purchase_orders VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO purchase_orders (id, supplier_id, location_id, status, created_date, ordered_date, expected_date, received_date, note) VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     po_id,
                     sid,
@@ -334,7 +334,7 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
         created = as_of + timedelta(days=created_offset)
         expected = created + timedelta(days=sup_profile[sid]["quoted"])
         conn.execute(
-            "INSERT INTO purchase_orders VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO purchase_orders (id, supplier_id, location_id, status, created_date, ordered_date, expected_date, received_date, note) VALUES (?,?,?,?,?,?,?,?,?)",
             (po_id, sid, lid, "ordered", created.isoformat(), created.isoformat(), expected.isoformat(), None, note),
         )
         for p in rng.sample(plist, k=min(len(plist), 3)):

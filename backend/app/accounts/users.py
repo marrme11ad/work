@@ -43,6 +43,26 @@ CREATE TABLE IF NOT EXISTS organizations (
     cancel_at_period_end INTEGER NOT NULL DEFAULT 0
 );
 
+-- What the person told the import about a layout of columns, so the next file with the same columns needs no questions
+CREATE TABLE IF NOT EXISTS import_memory (
+    org_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    signature TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (org_id, signature)
+);
+
+-- Accepted imports. The most recent one can be undone for a while (see planning/import_session.py).
+CREATE TABLE IF NOT EXISTS import_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    user_id INTEGER,
+    created_at TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    previous_source TEXT NOT NULL,
+    undone_at TEXT
+);
+
 -- AUTOINCREMENT: a user ID is never given to anyone else later, because organization data refers to
 -- people by ID (who applied a signal, who created an adjustment).
 CREATE TABLE IF NOT EXISTS users (
@@ -176,6 +196,7 @@ ORGANIZATION_COLUMNS_ADDED_LATER = (
     ("first_payment_at", "ALTER TABLE organizations ADD COLUMN first_payment_at TEXT"),
     ("money_back_used", "ALTER TABLE organizations ADD COLUMN money_back_used INTEGER NOT NULL DEFAULT 0"),
     ("payment_status", "ALTER TABLE organizations ADD COLUMN payment_status TEXT"),
+    ("ai_import_help", "ALTER TABLE organizations ADD COLUMN ai_import_help INTEGER NOT NULL DEFAULT 0"),
     ("is_demo", "ALTER TABLE organizations ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0"),
     ("demo_expires_at", "ALTER TABLE organizations ADD COLUMN demo_expires_at TEXT"),
 )

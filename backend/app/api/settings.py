@@ -1,11 +1,13 @@
 """Account, team, billing, data import, export and deletion."""
 
 import calendar
+import csv
 import html
+import io
 import logging
 import sqlite3
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import PlainTextResponse
@@ -16,7 +18,7 @@ from ..accounts.users import ROLES, iso, now
 from ..config import is_local_development, site
 from ..database import connect, delete_org_files, org_db_path, rows
 from ..notifications import mailer, stock_digest
-from ..planning import cache, data_import, sample_data
+from ..planning import cache, data_import, import_ai, import_recognise, import_session, sample_data
 from ..security import rate_limiting, validation
 from .dependencies import RowId, current_user, no_demo, require
 
@@ -364,29 +366,141 @@ class ImportBody(BaseModel):
     files: list[ImportFile] = Field(min_length=1, max_length=data_import.MAX_FILES)
 
 
+class ImportUse(BaseModel):
+    kind: str = Field(max_length=30)
+    mapping: dict[Annotated[str, Field(max_length=40)], int | None] = Field(max_length=20)
+    enabled: bool = True
+
+
+class ImportDecision(BaseModel):
+    skip: bool = False
+    default_location: str | None = Field(default=None, max_length=200)
+    date_order: Literal["dmy", "mdy"] | None = None
+    uses: list[ImportUse] | None = Field(default=None, max_length=10)
+
+
+class BuildBody(BaseModel):
+    decisions: dict[Annotated[str, Field(max_length=20)], ImportDecision] = Field(max_length=500)
+
+
+class AiHelpBody(BaseModel):
+    enabled: bool
+
+
+def _import_problems(problems: data_import.ImportErrors) -> HTTPException:
+    return HTTPException(422, {"message": "The import can't go ahead because of these problems:", "errors": problems.errors})
+
+
 @router.post("/import", dependencies=demo_off)
-def import_data(body: ImportBody, user: dict = Depends(admin)):
-    rate_limiting.data_loads_per_organization.check(str(user["org_id"]))
+def import_upload(body: ImportBody, user: dict = Depends(admin)):
+    """Step 1: store the files and start working out what they hold. Poll GET /import/current."""
+    rate_limiting.imports_per_organization.check(str(user["org_id"]))
     try:
-        summary = data_import.import_files(user["org_id"], [file.model_dump() for file in body.files])
+        import_session.start_analysis(user["org_id"], user["id"], [file.model_dump() for file in body.files])
     except data_import.ImportErrors as problems:
-        raise HTTPException(
-            422, {"message": "The import didn't run because of these problems:", "errors": problems.errors}
-        ) from None
-    except Exception:  # a damaged file, a wrong text encoding...
-        log.exception("Import failed for organization %s", user["org_id"])  # details stay in the server log
-        raise HTTPException(
-            422,
-            {
-                "message": "Couldn't read the file(s). Check that they are valid .csv or .xlsx "
-                "files saved as UTF-8, and try again.",
-                "errors": [],
-            },
-        ) from None
+        raise _import_problems(problems) from None
+    except import_session.Busy as busy:
+        raise HTTPException(409, str(busy)) from None
+    return import_state(user=user)
+
+
+@router.get("/import/current", dependencies=demo_off)
+def import_state(user: dict = Depends(admin)):
+    org_id = user["org_id"]
+    org = users.one("SELECT data_source, ai_import_help FROM organizations WHERE id=?", (org_id,)) or {}
+    return {
+        "state": import_session.load_state(org_id),
+        "catalog": import_recognise.catalog(),
+        "data_source": org.get("data_source"),
+        "locations": import_session.location_names(org_id),
+        "undo": import_session.undo_available(org_id),
+        "history": import_session.history(org_id),
+        "ai": {"enabled": bool(org.get("ai_import_help")), "available": import_ai.available()},
+    }
+
+
+@router.post("/import/current/build", dependencies=demo_off)
+def import_build(body: BuildBody, user: dict = Depends(admin)):
+    """Step 2: the person's choices of what each file holds. Builds the demo in the background."""
+    try:
+        import_session.start_build(
+            user["org_id"], {key: decision.model_dump(exclude_none=True) for key, decision in body.decisions.items()}
+        )
+    except data_import.ImportErrors as problems:
+        raise _import_problems(problems) from None
+    return import_state(user=user)
+
+
+@router.post("/import/current/accept", dependencies=demo_off)
+def import_accept(user: dict = Depends(admin)):
+    rate_limiting.imports_per_organization.check(str(user["org_id"]))
+    try:
+        summary = import_session.accept(user["org_id"], user["id"])
+    except data_import.ImportErrors as problems:
+        raise _import_problems(problems) from None
+    except import_session.Busy as busy:
+        raise HTTPException(409, str(busy)) from None
+    except Exception:
+        log.exception("Accepting an import failed for organization %s", user["org_id"])
+        raise HTTPException(500, "The import couldn't be applied. Nothing was changed.") from None
+    return {"summary": summary, **import_state(user=user)}
+
+
+@router.post("/import/current/reject", dependencies=demo_off)
+def import_reject(user: dict = Depends(admin)):
+    import_session.reject(user["org_id"])
+    return import_state(user=user)
+
+
+@router.post("/import/undo", dependencies=demo_off)
+def import_undo(user: dict = Depends(admin)):
+    try:
+        import_session.undo(user["org_id"])
+    except data_import.ImportErrors as problems:
+        raise _import_problems(problems) from None
+    except import_session.Busy as busy:
+        raise HTTPException(409, str(busy)) from None
+    return import_state(user=user)
+
+
+@router.put("/import/ai", dependencies=demo_off)
+def import_ai_switch(body: AiHelpBody, user: dict = Depends(admin)):
+    """The per-organization switch for AI help with unclear files. Off until an admin turns it on."""
     with users.conn() as c:
-        c.execute("UPDATE organizations SET data_source='imported' WHERE id=?", (user["org_id"],))
-    cache.invalidate_path(org_db_path(user["org_id"]))
-    return summary
+        c.execute("UPDATE organizations SET ai_import_help=? WHERE id=?", (int(body.enabled), user["org_id"]))
+    return import_state(user=user)
+
+
+def _csv_download(name: str, header: list[str], table_rows: list[list]) -> PlainTextResponse:
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(header)
+    writer.writerows(table_rows)
+    return PlainTextResponse(
+        out.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.get("/import/current/skipped/{use}.csv", dependencies=demo_off, response_class=PlainTextResponse)
+def import_skipped(use: RowId, user: dict = Depends(admin)):
+    try:
+        header, table_rows = import_session.skipped_rows(user["org_id"], use - 1)
+    except data_import.ImportErrors as problems:
+        raise _import_problems(problems) from None
+    return _csv_download(f"skipped-rows-{use}.csv", header, table_rows)
+
+
+@router.get("/import/current/complete-products.csv", dependencies=demo_off, response_class=PlainTextResponse)
+def import_complete_products(user: dict = Depends(admin)):
+    """A products file with the SKUs that were created with placeholders, ready to be filled in and uploaded."""
+    try:
+        incomplete = import_session.incomplete_products(user["org_id"])
+    except data_import.ImportErrors as problems:
+        raise _import_problems(problems) from None
+    header = ["sku", "name", "category", "price", "case_pack", "primary_supplier", "unit_cost"]
+    return _csv_download("products-to-complete.csv", header, [[p["sku"], p["name"], "", "", "", "", ""] for p in incomplete])
 
 
 @router.post("/import/sample")

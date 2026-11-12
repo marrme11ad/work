@@ -99,7 +99,7 @@ class SourceRequestTest(unittest.TestCase):
 class ImportLimitTest(unittest.TestCase):
     def _errors(self, files) -> list[str]:
         with self.assertRaises(data_import.ImportErrors) as raised:
-            data_import.import_files(999_999, files)
+            data_import.read_files(files)
         return raised.exception.errors
 
     def test_only_csv_and_xlsx_files_are_read(self):
@@ -112,7 +112,7 @@ class ImportLimitTest(unittest.TestCase):
             "didn't upload correctly", self._errors([dict(name="sales.csv", content_base64="not base64!!")])[0]
         )
         self.assertIn("valid .xlsx", self._errors([_upload("book.xlsx", b"this is not a zip archive")])[0])
-        self.assertIn("UTF-8", self._errors([_upload("sales.csv", b"\xff\xfe\x00bad")])[0])
+        self.assertIn("isn't a text file", self._errors([_upload("sales.csv", b"a,b\n\x00\x01\x02")])[0])
         self.assertIn("valid CSV", self._errors([_upload("sales.csv", b"date,sku\n" + b"x" * 200_000)])[0])
 
     def test_too_many_files_or_rows_are_refused(self):
@@ -134,11 +134,17 @@ class ImportLimitTest(unittest.TestCase):
             self.assertIn("too large", self._errors([_upload("bomb.xlsx", archive.getvalue())])[0])
         opened.assert_not_called()
 
-    def test_long_values_and_hidden_line_breaks_are_refused(self):
-        long_name = b"name,type,city\n" + b"x" * 300 + b",warehouse,Newark\n"
-        self.assertIn("longer than", self._errors([_upload("locations.csv", long_name)])[0])
-        multi_line = b'name,type,city\n"East\nDC",warehouse,Newark\n'
-        self.assertIn("line break", self._errors([_upload("locations.csv", multi_line)])[0])
+    def test_windows_text_is_read(self):
+        for encoding in ("utf-8", "utf-8-sig", "cp1252", "utf-16"):
+            with self.subTest(encoding):
+                sheet = data_import.read_files([_upload("any name.csv", "name;city\r\nEast;Zürich\r\n".encode(encoding))])[0]
+                self.assertEqual(sheet.grid, [["name", "city"], ["East", "Zürich"]])
+
+    def test_long_values_and_hidden_line_breaks_are_not_accepted_as_values(self):
+        data_import.clean_text("x" * data_import.MAX_TEXT_LENGTH)
+        for bad in ("x" * 300, "East\nDC", "tab\x00"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                data_import.clean_text(bad)
 
     def test_spreadsheets_are_read_with_the_hardened_xml_parser(self):
         import openpyxl.xml

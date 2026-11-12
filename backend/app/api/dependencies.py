@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Path, Request, Response
 
 from ..accounts import users
 from ..config import SESSION_COOKIE, SESSION_DAYS, is_https
-from ..database import use_org
+from ..database import preview_db_path, use_org, use_path
 from ..security import rate_limiting
 
 # A database row ID taken from the address. The range keeps absurd numbers out of the database layer.
@@ -26,7 +26,26 @@ async def current_user(request: Request) -> dict:
         raise HTTPException(401, "Please sign in")
     rate_limiting.api_calls_per_user.check(str(user["id"]))  # a ceiling no person reaches by clicking
     use_org(user["org_id"])
+    if request.headers.get(PREVIEW_HEADER) == "1" and user["role"] == "admin":
+        _use_import_preview(request, user)
     return user
+
+
+PREVIEW_HEADER = "x-import-preview"
+
+
+def _use_import_preview(request: Request, user: dict) -> None:
+    """While an administrator looks around the app on the demo of an import, their requests read the demo copy of
+    the data. It is read-only: anything that would change data is refused, so the demo can't be changed by
+    accident and the real data is never touched. Other people keep seeing the real data."""
+    if request.url.path.startswith("/api/import"):  # accepting or rejecting works on the real data
+        return
+    if request.method not in ("GET", "HEAD"):
+        raise HTTPException(403, "This is a read-only preview of the import. Accept or reject the import first.")
+    path = preview_db_path(user["org_id"])
+    if not path.exists():
+        raise HTTPException(409, "The preview is no longer available.")
+    use_path(path)
 
 
 def require(*roles: str):

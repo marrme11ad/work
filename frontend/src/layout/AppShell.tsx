@@ -12,6 +12,7 @@ import { useApp } from '../state/appContext'
 import { ROLE_LABEL } from '../state/permissions'
 import { shortDate } from '../utils/format'
 import DemoBanner from './DemoBanner'
+import ImportPreviewBanner from './ImportPreviewBanner'
 import { NAV } from './navigation'
 import { useCardTables } from './useCardTables'
 
@@ -84,6 +85,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           <ThemeSwitch />
         </header>
         {!!user.is_demo && <DemoBanner />}
+        <ImportPreviewBanner />
         <main id="main" tabIndex={-1} ref={mainRef}>
           <div className="page-enter" key={base}>{page}</div>
         </main>

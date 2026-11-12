@@ -101,4 +101,6 @@ signal_refresh_per_organization = RateLimiter(4, HOUR)
 place_search_per_user = RateLimiter(30, 10 * MINUTE)
 billing_actions_per_organization = RateLimiter(20, HOUR)
 data_loads_per_organization = RateLimiter(10, HOUR)
+# Uploading files for an import, and accepting one. Each import takes a few steps, so this is looser than loading sample data.
+imports_per_organization = RateLimiter(30, HOUR)
 exports_per_user = RateLimiter(10, HOUR)
