@@ -98,7 +98,7 @@ export default function DataImportTab() {
           </div>
           {files.length > 0 && <p className="hint">{files.map(f => f.name).join(', ')}</p>}
           <div className="toolbar">
-            <button className="btn primary" disabled={!files.length || busy} onClick={upload}>{busy ? 'Uploading…' : 'Upload and check the files'}</button>
+            <button className="btn primary" disabled={!files.length || busy} onClick={upload}>{busy ? <>Uploading&hellip;</> : 'Upload and check the files'}</button>
             <button className="btn" onClick={sample}>Load sample data instead</button>
           </div>
         </div>

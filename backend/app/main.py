@@ -1,6 +1,6 @@
 """Application entry point: request protections, API routers, background jobs and the built frontend.
 
-Run with:  uvicorn app.main:app --port 8000
+Run with:  npm start   (from the project folder; see README.md)
 
 The protections themselves live in the security/ package. This file only switches them on, in one
 place, so it is easy to see what every request passes through.
@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import background
@@ -101,12 +101,22 @@ def api_not_found(path: str):
 # ---------------------------------------------------------------- frontend
 # The built React app (frontend/dist): static assets, and index.html for every other path.
 # No other file on the server can be reached through these routes.
+# The build is looked for on every visit, so building the frontend while the server runs needs no restart.
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-if DIST.exists():
-    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+FRONTEND_NOT_BUILT = (
+    "The website's pages have not been built yet.\n\n"
+    "In the project folder, run:  npm run setup\n"
+    "(or only  npm run build  if everything else is installed), then reload this page.\n"
+)
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def frontend(path: str):
-        # The page is checked for a newer version on every visit, so a new build shows up straight away.
-        # The files it loads have a fingerprint in their names, so those can still be kept by the browser.
-        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
+app.mount("/assets", StaticFiles(directory=DIST / "assets", check_dir=False), name="assets")
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def frontend(path: str):
+    index = DIST / "index.html"
+    if not index.exists():
+        return PlainTextResponse(FRONTEND_NOT_BUILT, status_code=503)
+    # The page is checked for a newer version on every visit, so a new build shows up straight away.
+    # The files it loads have a fingerprint in their names, so those can still be kept by the browser.
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})

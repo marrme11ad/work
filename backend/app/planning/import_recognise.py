@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
 from . import import_values as v
-from .data_import import Sheet
+from .import_reading import Sheet
 
 # kind -> field -> (label, type, required, words, weak words)
 # words: titles that mean this field. weak: titles that probably do, but could mean something else.
@@ -180,7 +180,7 @@ KINDS: dict[str, dict] = {
                                                                 "reject qty", "reject quantity"], []),
         },
     },
-}
+}  # fmt: skip
 
 # A sheet can also feed these kinds, from columns the main kind does not use: a product list with stock
 # counts is products and stock; a stock file with names and prices also updates the products.
@@ -210,7 +210,7 @@ def normalise(title: str) -> str:
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
     t = re.sub(r"\(.*?\)", " ", t)  # (UTC), (days)
     t = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", t)  # orderDate
-    t = re.sub(r"[^a-zA-Z0-9]+", " ", t.replace("#", " number ").replace("№", " number "))
+    t = re.sub(r"[^a-zA-Z0-9]+", " ", t.replace("#", " number ").replace("\N{NUMERO SIGN}", " number "))
     t = re.sub(r"\bno\b", "no", t.lower())
     return " ".join(t.split())
 

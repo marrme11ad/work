@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from . import import_values as v
-from .data_import import ImportErrors, Sheet, clean_text
+from .import_reading import ImportErrors, Sheet, clean_text
 from .import_recognise import KINDS, date_columns
 
 MAX_SKIPPED_KEPT = 20_000  # rows listed per file for download; the counts are always complete
@@ -363,7 +363,7 @@ class PlanBuilder:
                 counts[rec["use"]] += 1
         for i, n in counts.items():
             plan["stats"][str(i)]["records"] = n
-        self.plan_path.write_text(json.dumps(plan))
+        self.plan_path.write_text(json.dumps(plan), encoding="utf-8")
         return plan
 
 
@@ -397,4 +397,4 @@ def build_plan(sheets: list[Sheet], uses: list[dict], directory: Path, progress=
 
 
 def load_plan(directory: Path) -> dict:
-    return json.loads(plan_files(directory)[0].read_text())
+    return json.loads(plan_files(directory)[0].read_text(encoding="utf-8"))

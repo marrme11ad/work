@@ -8,6 +8,10 @@
 export const DASH = '\u2013'
 /** Middle dot. Separates short facts on one line. */
 export const DOT = '\u00B7'
+/** Horizontal ellipsis. Ends text that goes on: a shortened list, a menu prompt, "Uploading...". */
+export const ELLIPSIS = '\u2026'
+/** Right arrow. Joins a value before and after a change (12 -> 15). */
+export const ARROW = '\u2192'
 /** Infinity sign. Days of cover when nothing is being sold. */
 export const INFINITY = '\u221E'
 /** Minus sign, the same width as a plus sign. */

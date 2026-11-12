@@ -446,7 +446,11 @@ class OperatorToolTest(unittest.TestCase):
         self.assertNotIn(chr(27), exported)
 
     def test_the_tool_only_runs_as_the_account_that_owns_the_data_folder(self):
-        with mock.patch("os.getuid", return_value=DATA_DIR.stat().st_uid + 1), self.assertRaises(SystemExit):
+        # create=True: Windows has no os.getuid, so the stand-in is added for the length of the test
+        with (
+            mock.patch("os.getuid", return_value=DATA_DIR.stat().st_uid + 1, create=True),
+            self.assertRaises(SystemExit),
+        ):
             privacy_cli.main(["privacy-requests"])
 
 

@@ -1,6 +1,7 @@
 // Step 3: the demo. What accepting would do, per file, with before-and-after examples and the effect on the
 // plan. Nothing has changed yet; the real app pages can be opened on the new data, read-only.
 import { Eye } from 'lucide-react'
+import { ARROW, DASH, ELLIPSIS } from '../../../utils/symbols'
 import type { Catalog, Example, FileReport, Report, Snapshot } from './types'
 
 const n = (x: number) => x.toLocaleString()
@@ -17,7 +18,7 @@ function ExampleList({ title, examples }: { title: string; examples: Example[] }
           <li key={e.key}>
             <b>{e.key}</b>:{' '}
             {Object.keys(e.after).map(field => (
-              <span key={field}>{field.replace(/_/g, ' ')} {e.before ? <>{show(e.before[field])} → </> : null}<b>{show(e.after[field])}</b>{'; '}</span>
+              <span key={field}>{field.replace(/_/g, ' ')} {e.before ? <>{show(e.before[field])} &rarr; </> : null}<b>{show(e.after[field])}</b>{'; '}</span>
             ))}
           </li>
         ))}
@@ -37,7 +38,7 @@ function FileRow({ f, catalog }: { f: FileReport; catalog: Catalog }) {
         </table>
       </div>
       {f.combined > 0 && <p className="hint">{n(f.combined)} rows were added up with others about the same thing (for example order lines into one day&rsquo;s sales).</p>}
-      <ExampleList title="Examples of changed rows (before → after)" examples={f.examples_changed} />
+      <ExampleList title={`Examples of changed rows (before ${ARROW} after)`} examples={f.examples_changed} />
       <ExampleList title="Examples of new rows" examples={f.examples_new} />
       {f.skipped > 0 && (
         <div>
@@ -64,7 +65,7 @@ function Impact({ before, after, replaces }: { before: Snapshot | null; after: S
     <div className="table-wrap">
       <table>
         <thead><tr><th>Your plan</th><th>{replaces ? 'Sample company' : 'Now'}</th><th>After accepting</th></tr></thead>
-        <tbody>{rows.map(([label, get]) => <tr key={label}><td>{label}</td><td>{before ? get(before) : '–'}</td><td><b>{get(after)}</b></td></tr>)}</tbody>
+        <tbody>{rows.map(([label, get]) => <tr key={label}><td>{label}</td><td>{before ? get(before) : DASH}</td><td><b>{get(after)}</b></td></tr>)}</tbody>
       </table>
     </div>
   )
@@ -93,9 +94,9 @@ export default function ReportStep({ report, catalog, busy, onPreview, onAccept,
       {(c.products_count > 0 || c.locations_count > 0 || c.suppliers_count > 0) && (
         <div className="card" data-testid="created">
           <h2>Created because they were mentioned but didn&rsquo;t exist</h2>
-          {c.locations_count > 0 && <p>{n(c.locations_count)} location{c.locations_count === 1 ? '' : 's'}: {c.locations.join(', ')}{c.locations_count > c.locations.length ? '…' : ''}</p>}
-          {c.suppliers_count > 0 && <p>{n(c.suppliers_count)} supplier{c.suppliers_count === 1 ? '' : 's'} (with a 14-day lead time to start with): {c.suppliers.join(', ')}{c.suppliers_count > c.suppliers.length ? '…' : ''}</p>}
-          {c.products_count > 0 && <p>{n(c.products_count)} product{c.products_count === 1 ? '' : 's'}: {c.products.slice(0, 20).map(p => p.sku).join(', ')}{c.products_count > 20 ? '…' : ''}</p>}
+          {c.locations_count > 0 && <p>{n(c.locations_count)} location{c.locations_count === 1 ? '' : 's'}: {c.locations.join(', ')}{c.locations_count > c.locations.length ? ELLIPSIS : ''}</p>}
+          {c.suppliers_count > 0 && <p>{n(c.suppliers_count)} supplier{c.suppliers_count === 1 ? '' : 's'} (with a 14-day lead time to start with): {c.suppliers.join(', ')}{c.suppliers_count > c.suppliers.length ? ELLIPSIS : ''}</p>}
+          {c.products_count > 0 && <p>{n(c.products_count)} product{c.products_count === 1 ? '' : 's'}: {c.products.slice(0, 20).map(p => p.sku).join(', ')}{c.products_count > 20 ? ELLIPSIS : ''}</p>}
           {report.incomplete_count > 0 && (
             <div className="notice" role="note">
               <b>{n(report.incomplete_count)} product{report.incomplete_count === 1 ? ' is' : 's are'} missing a price, a supplier or a cost.</b> Stock value and reorder advice for them are unreliable until completed.

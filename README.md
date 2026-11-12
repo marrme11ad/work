@@ -16,16 +16,24 @@ New to the project? Read this file for how to run it and where things are, `SECU
 | **Purchase orders** | Suggested POs per supplier and destination. Draft, place, receive (updates stock) or cancel, with role checks. |
 | **Market & location signals** | Hourly checks of news (GDELT), severe weather (US National Weather Service, Open-Meteo), public holidays and factory closures, exchange rates (ECB) and fuel prices (FRED) for each location's city and each supplier country. Flags coverage spikes and suggests changes, such as more demand before a storm or extra lead time before Lunar New Year. Suggestions change forecasts and reorder points only once a buyer or admin applies them. An optional AI model (Anthropic API) can read the headlines behind news spikes. Locations are set in Settings > Locations. |
 | **Assistant** | Rule-based plain-language questions answered from live data. |
-| **Data import** | Any .csv or .xlsx, any file name, one or several. The app works out what each file and sheet holds and which column is which (title rows, `;`/tab files, Windows text, `$` and `1,240`, common date formats; an ambiguous day/month order is asked once and remembered), you fix wrong guesses with dropdowns, then a demo shows new/changed/unchanged/skipped rows, before-and-after examples and the effect on the plan. **Look around the app** opens the real pages on the new data, read-only. **Accept** applies exactly that, **Reject** discards it. Imports only add and update (never delete); purchase orders, signals and adjustments made in the app are left alone; the first real import replaces the sample company. The latest import can be undone for 14 days; uploaded files are deleted on accept/reject and after 24 hours. Optional, off-by-default AI help for unclear files (see COMPLIANCE.md). Code: `planning/data_import.py` (reading), `import_recognise.py`, `import_plan.py` + `import_apply.py` (changes), `import_session.py` (workflow). |
+| **Data import** | Any .csv or .xlsx, any file name, one or several. The app works out what each file and sheet holds and which column is which (title rows, `;`/tab files, Windows text, `$` and `1,240`, common date formats; an ambiguous day/month order is asked once and remembered), you fix wrong guesses with dropdowns, then a demo shows new/changed/unchanged/skipped rows, before-and-after examples and the effect on the plan. **Look around the app** opens the real pages on the new data, read-only. **Accept** applies exactly that, **Reject** discards it. Imports only add and update (never delete); purchase orders, signals and adjustments made in the app are left alone; the first real import replaces the sample company. The latest import can be undone for 14 days; uploaded files are deleted on accept/reject and after 24 hours. Optional, off-by-default AI help for unclear files (see COMPLIANCE.md). Code: `planning/import_*.py`, one file per step (see Layout). |
 | **Legal & privacy** | Privacy, Terms, Refund and Cookie policies, company information, a consent banner, data export and deletion, and privacy requests. See **COMPLIANCE.md**. |
 
 ## Run it
 
+You need **Python 3.11 or newer** (https://www.python.org/downloads/; on Windows, tick *Add python.exe to PATH*)
+and **Node.js 20 or newer** (https://nodejs.org/). Run every command in this file from the project folder. They are
+the same on Windows (PowerShell or Command Prompt), macOS and Linux:
+
 ```bash
-cd backend
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --port 8000
+npm run setup     # the first time, and after pulling changes
+npm start         # the website and the app on http://localhost:8000 (Ctrl+C stops it)
 ```
+
+`npm run setup` creates the backend's Python environment (`backend/.venv`) with the packages in
+`backend/requirements.txt`, installs the frontend's packages, and builds the frontend into `frontend/dist`, which is
+what the backend serves. If `backend/.venv` was made on another computer, or by a Python that has since been removed,
+setup replaces it. If the server ever says the pages have not been built yet, run `npm run setup` again.
 
 Open http://localhost:8000 and create an account. New organizations start with sample data.
 
@@ -44,25 +52,26 @@ a link where you choose your password. On your own computer no mail server is se
 to a file instead. Print its link with:
 
 ```bash
-cd backend
-.venv/bin/python -m app.notifications.outbox      # the newest saved email: who it is for, subject, links
+npm run outbox           # the newest saved email: who it is for, subject, links
+npm run outbox -- 5      # the newest five
 ```
 
 The same command shows invitation and password-reset links. Each link works once.
 
-For frontend work with hot reload (it proxies `/api` to port 8000):
+For frontend work with hot reload, run these two in separate terminals (the frontend passes `/api` on to port 8000):
 
 ```bash
-cd frontend && npm install && npm run dev
+npm run dev:backend      # the backend on port 8000; it restarts when you save a Python file
+npm run dev:frontend     # the frontend on http://localhost:5173; it updates as soon as you save a React or CSS file
 ```
 
-Run `npm run build` in `frontend/` to refresh the version the backend serves on port 8000.
+Run `npm run build` to refresh the version the backend serves on port 8000.
 
 ## Ask for UI changes by clicking
 
 While the app runs on your own computer, three buttons float in the bottom-left corner of every page. That
 works both in the built app at http://localhost:8000 and in the live-reload version at http://localhost:5173
-(`cd frontend && npm run dev`, or the **frontend-live** preview in the Claude app), in any browser:
+(`npm run dev:frontend`, or the **frontend-live** preview in the Claude app), in any browser:
 
 1. **Mark something**, then click any part of the page (Esc cancels). A small form opens: tick one or more quick
    choices ("I don't like it", "Too big", "Colour", "Remove it"...) and/or write what you'd like instead.
@@ -103,20 +112,22 @@ never load.
 ## Test it
 
 ```bash
-cd backend && .venv/bin/python -m unittest     # security and behaviour tests
-cd frontend && npm run lint && npm run build   # code style, types and a production build
+npm test          # backend: security and behaviour tests
+npm run lint      # frontend: code style and likely mistakes
+npm run build     # frontend: types and a production build
+npm run check     # all three, one after another
 ```
 
-The backend tests use a throw-away data folder and never call an outside service. Run both commands before handing changes to someone else. `SECURITY.md` lists optional scanners (`bandit`, `pip-audit`, `ruff`, `npm audit`) that should also come back clean.
+The backend tests use a throw-away data folder and never call an outside service. Run `npm run check` before handing changes to someone else. `SECURITY.md` lists optional scanners (`bandit`, `pip-audit`, `ruff`, `npm audit`) that should also come back clean.
 
 ## Develop in VS Code
 
 Open `supply-chain-ai.code-workspace` (or the folder) in VS Code and install the recommended extensions when asked.
 
-- **Run app (live reload):** press Cmd+Shift+B (Terminal > Run Build Task). It starts the backend on port 8000, which restarts when you save a Python file, and the frontend on http://localhost:5173, which updates as soon as you save a React or CSS file. The browser opens automatically. Use port 5173 while developing. Port 8000 serves the last `npm run build`.
-- **Debug:** in Run and Debug (Cmd+Shift+D), choose *Full app: debug* to stop at breakpoints in both the Python and the React code.
+- **First time on a new computer:** Terminal > Run Task > *Set up (first time, and after pulling changes)*. Then pick the backend's Python for code completion: Ctrl+Shift+P (Cmd+Shift+P on a Mac) > *Python: Select Interpreter* > the one in `backend/.venv` (`backend\.venv\Scripts\python.exe` on Windows).
+- **Run app (live reload):** press Ctrl+Shift+B (Cmd+Shift+B on a Mac; or Terminal > Run Build Task). It starts the backend on port 8000, which restarts when you save a Python file, and the frontend on http://localhost:5173, which updates as soon as you save a React or CSS file. The browser opens automatically. Use port 5173 while developing. Port 8000 serves the last `npm run build`.
+- **Debug:** in Run and Debug (Ctrl+Shift+D, or Cmd+Shift+D on a Mac), choose *Full app: debug* to stop at breakpoints in both the Python and the React code.
 - **Run the tests:** Terminal > Run Task > *Run backend tests*.
-- **First time on a new computer:** Terminal > Run Task > *Install dependencies (first time)*.
 - If a task says port 8000 or 5173 is in use, the app is already running somewhere else, for example in another terminal or preview window. Stop that copy first.
 
 ## Demo without signing up
@@ -146,9 +157,8 @@ Settings come from three places. Keep them apart: only the third may hold anythi
 **3. Secrets** (API keys and passwords) are kept outside the project folder and set with a command that hides what you type:
 
 ```bash
-cd backend
-.venv/bin/python -m app.security.credentials set STRIPE_SECRET_KEY
-.venv/bin/python -m app.security.credentials list
+npm run secrets -- set STRIPE_SECRET_KEY
+npm run secrets -- list
 ```
 
 | Secret | Turns on |
@@ -164,24 +174,28 @@ On a hosting provider, set the same names in its secret manager instead. `SECURI
 
 1. In the Stripe dashboard (test mode), create the products and prices, and copy the secret key.
 2. Install the Stripe CLI and run `stripe listen --forward-to localhost:8000/api/billing/webhook`. It prints the webhook secret.
-3. Store both with `python -m app.security.credentials set STRIPE_SECRET_KEY` and `... set STRIPE_WEBHOOK_SECRET`, and set the six `STRIPE_PRICE_...` variables.
+3. Store both with `npm run secrets -- set STRIPE_SECRET_KEY` and `npm run secrets -- set STRIPE_WEBHOOK_SECRET`, and set the six `STRIPE_PRICE_...` variables.
 4. In the app, go to Settings > Billing > Choose, and pay with Stripe's test card `4242 4242 4242 4242`.
 
 ## Handling privacy requests
 
 ```bash
-cd backend
-.venv/bin/python -m app.accounts.privacy_cli privacy-requests        # verified requests waiting for you
-.venv/bin/python -m app.accounts.privacy_cli export-user EMAIL       # what we hold about someone
-.venv/bin/python -m app.accounts.privacy_cli delete-user EMAIL       # erase them (shows what will go, then asks you to type the address again)
-.venv/bin/python -m app.accounts.privacy_cli complete REQUEST_ID
+npm run privacy -- privacy-requests        # verified requests waiting for you
+npm run privacy -- export-user EMAIL       # what we hold about someone
+npm run privacy -- delete-user EMAIL       # erase them (shows what will go, then asks you to type the address again)
+npm run privacy -- complete REQUEST_ID
 ```
 
-The tool works directly on the data folder and only runs as the operating-system account that owns it.
+The tool works directly on the data folder. On macOS and Linux it only runs as the operating-system account that owns it.
 
 ## Layout
 
 ```
+package.json               the project's commands (npm run setup, npm start, npm test ...): the same on every system
+scripts/
+  setup.mjs                npm run setup: Python environment and packages, frontend packages, frontend build
+  run_python.mjs           runs a command with the backend's own Python (npm start, npm test, npm run secrets ...)
+  find_python.mjs          finds backend/.venv's Python (bin/ or Scripts\), and a Python 3.11+ to create it with
 backend/
   site_config.json         business details, prices, policy versions (no secrets)
   requirements.txt         Python dependencies, pinned
@@ -192,6 +206,7 @@ backend/
     database.py            per-organization databases (data/orgs/org_<id>.db)
     background.py          background jobs: hourly upkeep, daily digest, signal checks
     deferred.py            bounded background workers for work finished after a request is answered
+    file_replace.py        swaps a finished file in for an old one, waiting while Windows still has it open
     security/              every protection shared by the whole app (see SECURITY.md)
       credentials.py       API keys and passwords: where they are stored, how they are read, the command line
       outbound_http.py     the only place that calls other services: allow-listed hosts, HTTPS only
@@ -222,7 +237,13 @@ backend/
       cache.py             per-organization cache of planning results
       assistant.py         rule-based assistant
       sample_data.py       sample company generator
-      data_import.py       CSV/XLSX import with validation and upload limits
+      import_reading.py    data import, step 1: reads .csv/.xlsx uploads safely (size, row and zip-bomb limits)
+      import_values.py     data import: numbers and dates as people write them ("$1,240", "11/02/2026")
+      import_recognise.py  data import, step 2: what each sheet holds and which column is which
+      import_ai.py         data import: optional, off-by-default AI suggestions for sheets the rules can't place
+      import_plan.py       data import, step 3: rows -> clean records to add or update
+      import_apply.py      data import, step 4: applies those records to a database, with a report of the changes
+      import_session.py    data import workflow: upload, analyse, demo, accept, reject, undo, history
     signals/
       monitor.py           runs the checks (hourly or on demand) and sends high-priority emails
       news.py, weather.py, holidays.py, markets.py   one module per kind of check
@@ -237,7 +258,7 @@ backend/
       mailer.py            SMTP (or, in local development only, saved files), unsubscribe headers
       outbox.py            development helper: print the links in saved emails
       stock_digest.py      daily stock-alert digest
-  tests/                   security and behaviour tests (python -m unittest)
+  tests/                   security and behaviour tests (npm test)
 frontend/src/
   App.tsx                  routing, sign-in gating, page titles, focus management, page-view counting
   api/                     HTTP client and data types
@@ -261,6 +282,7 @@ frontend/dev/watch_ui_notes.py  lets a Claude chat pick up notes sent with "Send
 .github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor
 .gitattributes, .gitignore line endings under Git, and what must never be committed
+.claude/launch.json        the backend and frontend-live previews in the Claude app (they run the npm commands)
 .vscode/                   VS Code tasks (run, test), debugging and recommended extensions
 supply-chain-ai.code-workspace   open this in VS Code
 README.md                  this file
@@ -271,7 +293,8 @@ THIRD_PARTY_NOTICES.md     dependency licences and external services
 
 ## Conventions for anyone changing the code
 
-- **Names.** Files and folders use lower-case words with underscores in Python (`data_import.py`) and the usual React style in the frontend (`BillingTab.tsx` for components, `safeLinks.ts` for helpers). No spaces or special characters in any file or folder name.
+- **Names.** A file's name says what it does (`import_reading.py` reads uploaded files, `run_python.mjs` runs Python). Files and folders use lower-case words with underscores in Python and in `scripts/` (`stock_digest.py`, `find_python.mjs`) and the usual React style in the frontend (`BillingTab.tsx` for components, `safeLinks.ts` for helpers). No spaces or special characters in any file or folder name.
+- **Windows and macOS.** Project commands go through `package.json` and `scripts/`, never through `.venv/bin` or `.venv\Scripts` directly. Open text files with `encoding="utf-8"`, and replace a file that others may be reading with `file_replace.replace`, not `os.replace` (Windows refuses to replace a file that is open).
 - **Plain text source.** Source files contain only ASCII characters, so they copy safely between editors and operating systems. Symbols shown in the interface have names in `frontend/src/utils/symbols.ts`, are written as HTML entities in markup (`&middot;`), and as named escapes in Python (`"\N{EN DASH}"`). `.editorconfig` sets UTF-8 and Unix line endings.
 - **Styling.** Use Tailwind utilities (`flex gap-2 text-muted-foreground`) or the component classes in `frontend/src/styles.css` (`btn primary`, `card`, `badge`). Colours always come from the tokens at the top of `styles.css` (`--accent`, `--surface`...; in Tailwind `bg-primary`, `bg-card`, `text-muted-foreground`), never a fixed colour, so light and dark both work. To add a ready-made component, run `npx shadcn@latest add <name>` in `frontend/` (free; `components.json` is set up). Tables with a header row turn into cards on phones automatically.
 - **Database queries.** Write every statement as fixed text with `?` or `:name` placeholders. Never build SQL with f-strings, `+` or `.format()`; a test fails if you do.

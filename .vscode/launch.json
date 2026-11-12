@@ -1,5 +1,7 @@
 {
-  // Run and Debug panel (Cmd+Shift+D). "Full app: debug" stops at breakpoints in Python and in the React code.
+  // Run and Debug panel (Ctrl+Shift+D / Cmd+Shift+D). "Full app: debug" stops at breakpoints in Python and in the React code.
+  // Run "npm run setup" once first. The backend's Python is in backend/.venv: .venv/bin on macOS and Linux,
+  // .venv\Scripts on Windows (the "windows" block below).
   "version": "0.2.0",
   "configurations": [
     {
@@ -10,6 +12,8 @@
       "args": ["app.main:app", "--app-dir", "backend", "--port", "8000", "--reload", "--reload-dir", "backend/app"],
       "cwd": "${workspaceFolder}",
       "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/backend/.venv/Scripts/python.exe" },
+      "env": { "PYTHONUTF8": "1" },
       "justMyCode": true
     },
     {

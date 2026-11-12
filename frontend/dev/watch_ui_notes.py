@@ -2,12 +2,15 @@
 
 Claude runs this as a background watch while a chat is open, so a note pressed in the app reaches the chat
 within a second:  python3 -I frontend/dev/watch_ui_notes.py frontend/ui-notes.json
-It only reads that file.
+(on Windows, where python3 may be missing:  py -3 -I ...  or  python -I ...). It only reads that file.
 """
 import json
 import sys
 import time
 
+# Notes can hold any character. Windows would otherwise print through its old code page and stop at the first
+# character that code page lacks, such as an emoji.
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 path = sys.argv[1]
 seen = set()
 while True:

@@ -7,8 +7,15 @@ from datetime import date, timedelta
 
 DAY_FIRST, MONTH_FIRST, YEAR_FIRST = "dmy", "mdy", "ymd"
 
-_CURRENCY = re.compile(r"[$€£¥₹₽₩₺₪฿]|(?<![A-Za-z])(?:USD|EUR|GBP|CAD|AUD|JPY|CNY|CHF|SEK|NOK|DKK|PLN|MXN|INR|BRL)(?![A-Za-z])", re.I)
-_SPACES = re.compile(r"[\s   ']")
+# Currency signs and codes around a number. The signs are written by name (re reads \N{...}), so the file stays ASCII.
+_CURRENCY = re.compile(
+    r"[$\N{EURO SIGN}\N{POUND SIGN}\N{YEN SIGN}\N{INDIAN RUPEE SIGN}\N{RUBLE SIGN}\N{WON SIGN}"
+    r"\N{TURKISH LIRA SIGN}\N{NEW SHEQEL SIGN}\N{THAI CURRENCY SYMBOL BAHT}]"
+    r"|(?<![A-Za-z])(?:USD|EUR|GBP|CAD|AUD|JPY|CNY|CHF|SEK|NOK|DKK|PLN|MXN|INR|BRL)(?![A-Za-z])",
+    re.I,
+)
+# Spaces people put between the thousands of a number, and the apostrophe some countries use there (1'240)
+_SPACES = re.compile(r"[\s\N{NO-BREAK SPACE}\N{NARROW NO-BREAK SPACE}\N{THIN SPACE}']")
 _THOUSANDS_COMMA = re.compile(r"^\d{1,3}(,\d{3})+$")
 _THOUSANDS_DOT = re.compile(r"^\d{1,3}(\.\d{3}){2,}$")
 

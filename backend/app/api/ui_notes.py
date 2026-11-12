@@ -17,6 +17,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from .. import file_replace
 from ..config import is_local_development
 
 router = APIRouter(prefix="/api/dev")
@@ -69,5 +70,5 @@ async def replace_notes(request: Request):
             raise HTTPException(400, "Each note needs a short text id")
     temporary = NOTES_FILE.with_suffix(".json.tmp")
     temporary.write_text(json.dumps(notes, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(NOTES_FILE)  # all at once, so a reader never sees half a file
+    file_replace.replace(temporary, NOTES_FILE)  # all at once, so a reader never sees half a file
     return notes

@@ -22,6 +22,7 @@ Security:
 
 import html
 import logging
+import secrets
 import smtplib
 import ssl
 from datetime import timedelta
@@ -136,8 +137,11 @@ def send(
         log.info("Sent an email")
     else:
         OUTBOX.mkdir(parents=True, exist_ok=True)
-        path = OUTBOX / f"{now().strftime('%Y%m%d-%H%M%S-%f')}.eml"
-        path.write_bytes(bytes(message))
+        # Named by time, so the newest sorts last. The random part keeps two emails saved at the same moment apart:
+        # on Windows the clock moves in steps of about 16 milliseconds, so that happens often there.
+        path = OUTBOX / f"{now().strftime('%Y%m%d-%H%M%S-%f')}-{secrets.token_hex(4)}.eml"
+        with open(path, "xb") as saved:  # "x": never overwrite another email
+            saved.write(bytes(message))
         log.warning("No mail server is set, so the email was saved to %s", path)
 
 

@@ -28,6 +28,7 @@ MAX_EXAMPLES_CHANGED = 5
 MAX_EXAMPLES_NEW = 3
 MAX_LISTED = 200  # created items listed in the report; the counts are complete
 MAX_EXTRA_SKIPPED = 20_000
+DOT = " \N{MIDDLE DOT} "  # joins the parts of a row's name in the report: "2026-11-01 . ABC-100 . East DC"
 
 
 SALES_OUTCOMES = (
@@ -58,7 +59,10 @@ class Applier:
         self.created = {"locations": [], "suppliers": [], "products": {}}
         self.new_products: set[int] = set()
         self.touched_products: set[int] = set()
-        self.locations = {r[1].lower(): dict(id=r[0], name=r[1], type=r[2], city=r[3]) for r in conn.execute("SELECT id, name, type, city FROM locations")}
+        self.locations = {
+            r[1].lower(): dict(id=r[0], name=r[1], type=r[2], city=r[3])
+            for r in conn.execute("SELECT id, name, type, city FROM locations")
+        }
         self.suppliers = {
             r[1].lower(): dict(id=r[0], name=r[1], country=r[2], contact_email=r[3], quoted_lead_days=r[4], min_order_value=r[5])
             for r in conn.execute("SELECT id, name, country, contact_email, quoted_lead_days, min_order_value FROM suppliers")
@@ -71,7 +75,9 @@ class Applier:
         self.supplier_lead = {s["id"]: s["quoted_lead_days"] for s in self.suppliers.values()}
         self.product_by_id = {p["id"]: p for p in self.products.values()}
         self.location_names = {loc["id"]: loc["name"] for loc in self.locations.values()}
-        self.costs = {(r[0], r[1]): r[2] for r in conn.execute("SELECT supplier_id, product_id, unit_cost FROM supplier_products")}
+        self.costs = {
+            (r[0], r[1]): r[2] for r in conn.execute("SELECT supplier_id, product_id, unit_cost FROM supplier_products")
+        }
 
     # ------------------------------------------------------------ bookkeeping
 
@@ -130,7 +136,9 @@ class Applier:
             return existing["id"]
         return self._new_supplier(PLACEHOLDER_SUPPLIER)
 
-    def _insert_product(self, sku: str, name: str, category: str, price: float, case_pack: int, supplier_id: int) -> dict:
+    def _insert_product(
+        self, sku: str, name: str, category: str, price: float, case_pack: int, supplier_id: int
+    ) -> dict:
         cur = self.c.execute(
             "INSERT INTO products (sku, name, category, price, case_pack, primary_supplier_id) VALUES (?,?,?,?,?,?)",
             (sku, name, category, price, case_pack, supplier_id),
@@ -154,14 +162,20 @@ class Applier:
             ex = self.locations.get(r["name"].lower())
             if ex is None:
                 values = {"type": r.get("type", "warehouse"), "city": r.get("city", "")}
-                cur = self.c.execute("INSERT INTO locations (name, type, city) VALUES (?,?,?)", (r["name"], values["type"], values["city"]))
+                cur = self.c.execute(
+                    "INSERT INTO locations (name, type, city) VALUES (?,?,?)",
+                    (r["name"], values["type"], values["city"]),
+                )
                 self.locations[r["name"].lower()] = dict(id=cur.lastrowid, name=r["name"], **values)
                 self.location_names[cur.lastrowid] = r["name"]
                 self.outcome(r["use"], "new", r["name"], after=values)
                 continue
             diff = {f: r[f] for f in ("type", "city") if f in r and r[f] != ex[f]}
             if diff:
-                self.c.execute("UPDATE locations SET type=?, city=? WHERE id=?", (diff.get("type", ex["type"]), diff.get("city", ex["city"]), ex["id"]))
+                self.c.execute(
+                    "UPDATE locations SET type=?, city=? WHERE id=?",
+                    (diff.get("type", ex["type"]), diff.get("city", ex["city"]), ex["id"]),
+                )
                 self.outcome(r["use"], "changed", ex["name"], {f: ex[f] for f in diff}, diff)
                 ex.update(diff)
             else:
@@ -176,14 +190,26 @@ class Applier:
                 ex = self.suppliers[r["name"].lower()]
                 given = {f: r[f] for f in ("country", "contact_email", "min_order_value") if f in r}
                 if given:
-                    self.c.execute("UPDATE suppliers SET country=?, contact_email=?, min_order_value=? WHERE id=?", (r.get("country", ""), r.get("contact_email", ""), r.get("min_order_value", 0), sid))
+                    self.c.execute(
+                        "UPDATE suppliers SET country=?, contact_email=?, min_order_value=? WHERE id=?",
+                        (r.get("country", ""), r.get("contact_email", ""), r.get("min_order_value", 0), sid),
+                    )
                     ex.update(given)
                 self.outcome(r["use"], "new", r["name"], after={f: ex[f] for f in fields if f in r})
                 continue
             diff = {f: r[f] for f in fields if f in r and r[f] != ex[f]}
             if diff:
                 merged = {**ex, **diff}
-                self.c.execute("UPDATE suppliers SET country=?, contact_email=?, quoted_lead_days=?, min_order_value=? WHERE id=?", (merged["country"], merged["contact_email"], merged["quoted_lead_days"], merged["min_order_value"], ex["id"]))
+                self.c.execute(
+                    "UPDATE suppliers SET country=?, contact_email=?, quoted_lead_days=?, min_order_value=? WHERE id=?",
+                    (
+                        merged["country"],
+                        merged["contact_email"],
+                        merged["quoted_lead_days"],
+                        merged["min_order_value"],
+                        ex["id"],
+                    ),
+                )
                 self.outcome(r["use"], "changed", ex["name"], {f: ex[f] for f in diff}, diff)
                 ex.update(diff)
             else:
@@ -195,7 +221,12 @@ class Applier:
             ex = self.products.get(r["sku"].lower())
             if ex is None:
                 product = self._insert_product(r["sku"], r.get("name", r["sku"]), r.get("category", "Uncategorized"), r.get("price", 0.0), r.get("case_pack", 1), supplier_id or self.placeholder_supplier())  # fmt: skip
-                self.outcome(r["use"], "new", r["sku"], after={f: r[f] for f in ("name", "category", "price", "case_pack", "supplier") if f in r})
+                self.outcome(
+                    r["use"],
+                    "new",
+                    r["sku"],
+                    after={f: r[f] for f in ("name", "category", "price", "case_pack", "supplier") if f in r},
+                )
                 self.created["products"][r["sku"]] = {"name": product["name"], "referenced": False}
                 continue
             diff = {f: r[f] for f in ("name", "category", "price", "case_pack") if f in r and r[f] != ex[f]}
@@ -203,9 +234,29 @@ class Applier:
                 diff["primary_supplier_id"] = supplier_id
             if diff:
                 merged = {**ex, **diff}
-                self.c.execute("UPDATE products SET name=?, category=?, price=?, case_pack=?, primary_supplier_id=? WHERE id=?", (merged["name"], merged["category"], merged["price"], merged["case_pack"], merged["primary_supplier_id"], ex["id"]))
-                shown_before = {("supplier" if f == "primary_supplier_id" else f): (self.supplier_names.get(ex[f]) if f == "primary_supplier_id" else ex[f]) for f in diff}
-                shown_after = {("supplier" if f == "primary_supplier_id" else f): (r["supplier"] if f == "primary_supplier_id" else diff[f]) for f in diff}
+                self.c.execute(
+                    "UPDATE products SET name=?, category=?, price=?, case_pack=?, primary_supplier_id=? WHERE id=?",
+                    (
+                        merged["name"],
+                        merged["category"],
+                        merged["price"],
+                        merged["case_pack"],
+                        merged["primary_supplier_id"],
+                        ex["id"],
+                    ),
+                )
+                shown_before = {
+                    ("supplier" if f == "primary_supplier_id" else f): (
+                        self.supplier_names.get(ex[f]) if f == "primary_supplier_id" else ex[f]
+                    )
+                    for f in diff
+                }
+                shown_after = {
+                    ("supplier" if f == "primary_supplier_id" else f): (
+                        r["supplier"] if f == "primary_supplier_id" else diff[f]
+                    )
+                    for f in diff
+                }
                 self.outcome(r["use"], "changed", ex["sku"], shown_before, shown_after)
                 ex.update(diff)
                 self.touched_products.add(ex["id"])
@@ -216,12 +267,18 @@ class Applier:
         for r in self.plan["supplier_costs"]:
             sid, pid = self.ensure_supplier(r["supplier"]), self.ensure_product(r["sku"])
             before = self.costs.get((sid, pid))
-            key = f"{r['supplier']} · {r['sku']}"
+            key = f"{r['supplier']}{DOT}{r['sku']}"
             if before is None:
-                self.c.execute("INSERT INTO supplier_products (supplier_id, product_id, unit_cost) VALUES (?,?,?)", (sid, pid, r["unit_cost"]))
+                self.c.execute(
+                    "INSERT INTO supplier_products (supplier_id, product_id, unit_cost) VALUES (?,?,?)",
+                    (sid, pid, r["unit_cost"]),
+                )
                 self.outcome(r["use"], "new", key, after={"unit_cost": r["unit_cost"]})
             elif abs(before - r["unit_cost"]) > 1e-9:
-                self.c.execute("UPDATE supplier_products SET unit_cost=? WHERE supplier_id=? AND product_id=?", (r["unit_cost"], sid, pid))
+                self.c.execute(
+                    "UPDATE supplier_products SET unit_cost=? WHERE supplier_id=? AND product_id=?",
+                    (r["unit_cost"], sid, pid),
+                )
                 self.outcome(r["use"], "changed", key, {"unit_cost": before}, {"unit_cost": r["unit_cost"]})
             else:
                 self.outcome(r["use"], "unchanged", key)
@@ -236,16 +293,27 @@ class Applier:
         for r in self.plan["inventory"]:
             lid = self._location_for(r)
             if lid is None:
-                self.skip(r["use"], r["row"], "Location is empty and there is more than one location", [r["sku"], r["on_hand"]])
+                self.skip(
+                    r["use"],
+                    r["row"],
+                    "Location is empty and there is more than one location",
+                    [r["sku"], r["on_hand"]],
+                )
                 continue
             pid = self.ensure_product(r["sku"])
-            key = f"{r['sku']} · {self.location_names[lid]}"
-            ex = self.c.execute("SELECT on_hand FROM inventory WHERE product_id=? AND location_id=?", (pid, lid)).fetchone()
+            key = f"{r['sku']}{DOT}{self.location_names[lid]}"
+            ex = self.c.execute(
+                "SELECT on_hand FROM inventory WHERE product_id=? AND location_id=?", (pid, lid)
+            ).fetchone()
             if ex is None:
-                self.c.execute("INSERT INTO inventory (product_id, location_id, on_hand) VALUES (?,?,?)", (pid, lid, r["on_hand"]))
+                self.c.execute(
+                    "INSERT INTO inventory (product_id, location_id, on_hand) VALUES (?,?,?)", (pid, lid, r["on_hand"])
+                )
                 self.outcome(r["use"], "new", key, after={"on_hand": r["on_hand"]})
             elif ex[0] != r["on_hand"]:
-                self.c.execute("UPDATE inventory SET on_hand=? WHERE product_id=? AND location_id=?", (r["on_hand"], pid, lid))
+                self.c.execute(
+                    "UPDATE inventory SET on_hand=? WHERE product_id=? AND location_id=?", (r["on_hand"], pid, lid)
+                )
                 self.outcome(r["use"], "changed", key, {"on_hand": ex[0]}, {"on_hand": r["on_hand"]})
             else:
                 self.outcome(r["use"], "unchanged", key)
@@ -263,7 +331,9 @@ class Applier:
         if c.execute("SELECT 1 FROM stg.sales_agg WHERE loc_l IS NULL LIMIT 1").fetchone():
             default = self.default_location()
             if default is None:
-                for use, row, sku in c.execute("SELECT use, row, sku FROM stg.sales_agg WHERE loc_l IS NULL").fetchall():
+                for use, row, sku in c.execute(
+                    "SELECT use, row, sku FROM stg.sales_agg WHERE loc_l IS NULL"
+                ).fetchall():
                     self.skip(use, row, "Location is empty and there is more than one location", [sku])
         c.execute(
             "INSERT OR REPLACE INTO incoming SELECT a.date, sm.pid, COALESCE(lm.lid, ?), a.qty, a.use, a.row "
@@ -275,10 +345,12 @@ class Applier:
             self.stats[use][what] += n
         for use in self.stats:
             for day, sku, loc, new_qty, _old in c.execute(SALES_EXAMPLES_NEW, (use, MAX_EXAMPLES_NEW)).fetchall():
-                self.stats[use]["ex_new"].append({"key": f"{day} · {sku} · {loc}", "after": {"qty": new_qty}})
-            for day, sku, loc, new_qty, old_qty in c.execute(SALES_EXAMPLES_CHANGED, (use, MAX_EXAMPLES_CHANGED)).fetchall():
+                self.stats[use]["ex_new"].append({"key": f"{day}{DOT}{sku}{DOT}{loc}", "after": {"qty": new_qty}})
+            for day, sku, loc, new_qty, old_qty in c.execute(
+                SALES_EXAMPLES_CHANGED, (use, MAX_EXAMPLES_CHANGED)
+            ).fetchall():
                 self.stats[use]["ex_changed"].append(
-                    {"key": f"{day} · {sku} · {loc}", "before": {"qty": old_qty}, "after": {"qty": new_qty}}
+                    {"key": f"{day}{DOT}{sku}{DOT}{loc}", "before": {"qty": old_qty}, "after": {"qty": new_qty}}
                 )
         c.execute(
             "INSERT INTO main.sales (date, product_id, location_id, qty) SELECT i.date, i.product_id, i.location_id, i.qty "
@@ -289,7 +361,10 @@ class Applier:
 
     def purchase_orders_(self) -> None:
         c = self.c
-        by_ref = {r[0].lower(): r[1] for r in c.execute("SELECT external_ref, id FROM purchase_orders WHERE external_ref IS NOT NULL")}
+        by_ref = {
+            r[0].lower(): r[1]
+            for r in c.execute("SELECT external_ref, id FROM purchase_orders WHERE external_ref IS NOT NULL")
+        }
         for r in self.plan["purchase_orders"]:
             use, row = r["use"], r["row"]
             lid = self._location_for(r)
@@ -297,7 +372,11 @@ class Applier:
                 self.skip(use, row, "Deliver to is empty and there is more than one location", [r["po_ref"]])
                 continue
             pids = [self.ensure_product(line["sku"]) for line in r["lines"]]
-            supplier_id = self.ensure_supplier(r["supplier"]) if r.get("supplier") else self.product_by_id[pids[0]]["primary_supplier_id"]
+            supplier_id = (
+                self.ensure_supplier(r["supplier"])
+                if r.get("supplier")
+                else self.product_by_id[pids[0]]["primary_supplier_id"]
+            )
             lead = self.supplier_lead.get(supplier_id, DEFAULT_LEAD_DAYS)
             ordered = r.get("ordered_date") or r.get("received_date") or r.get("expected_date")
             expected = r.get("expected_date") or (date.fromisoformat(ordered) + timedelta(days=lead)).isoformat()
@@ -308,7 +387,12 @@ class Applier:
                 by_ref[r["po_ref"].lower()] = cur.lastrowid
                 for line, pid in zip(r["lines"], pids, strict=True):
                     self._insert_line(cur.lastrowid, line, pid, r["status"], supplier_id)
-                self.outcome(use, "new", r["po_ref"], after={"status": r["status"], "lines": len(r["lines"]), "expected": expected})
+                self.outcome(
+                    use,
+                    "new",
+                    r["po_ref"],
+                    after={"status": r["status"], "lines": len(r["lines"]), "expected": expected},
+                )
                 continue
             old = dict(zip(header, c.execute("SELECT supplier_id, location_id, status, ordered_date, expected_date, received_date FROM purchase_orders WHERE id=?", (existing_id,)).fetchone(), strict=True))  # fmt: skip
             given = {k: header[k] for k in header if k in ("status",) or (k == "supplier_id" and r.get("supplier")) or (k == "location_id" and r.get("location")) or (k in r and r[k])}  # fmt: skip
@@ -321,7 +405,12 @@ class Applier:
                 c.execute("UPDATE purchase_orders SET supplier_id=?, location_id=?, status=?, ordered_date=?, expected_date=?, received_date=? WHERE id=?", (*[new[k] for k in header], existing_id))  # fmt: skip
             if before_after or line_changes:
                 names = {"supplier_id": "supplier", "location_id": "deliver to"}
-                show = lambda k, x: self.supplier_names.get(x) if k == "supplier_id" else (self.location_names.get(x) if k == "location_id" else x)  # noqa: E731
+
+                def show(field, value):  # a supplier or location by its name, not its ID
+                    if field == "supplier_id":
+                        return self.supplier_names.get(value)
+                    return self.location_names.get(value) if field == "location_id" else value
+
                 before = {names.get(k, k): show(k, b) for k, (b, _a) in before_after.items()}
                 after = {names.get(k, k): show(k, a) for k, (_b, a) in before_after.items()}
                 if line_changes:
@@ -347,7 +436,12 @@ class Applier:
             self._insert_line(po_id, line, pid, status, supplier_id)
             return 1
         qty, cost, received, defects = ex[1], ex[2], ex[3], ex[4]
-        new = (line["qty"], line.get("unit_cost", cost), line.get("received_qty", received), line.get("defect_qty", defects))
+        new = (
+            line["qty"],
+            line.get("unit_cost", cost),
+            line.get("received_qty", received),
+            line.get("defect_qty", defects),
+        )
         if new == (qty, cost, received, defects):
             return 0
         self.c.execute("UPDATE po_lines SET qty=?, unit_cost=?, received_qty=?, defect_qty=? WHERE id=?", (*new, ex[0]))
@@ -360,7 +454,10 @@ class Applier:
         for pid in self.touched_products:  # a product with no cost at all gets its main supplier with cost 0
             p = self.product_by_id[pid]
             if not c.execute("SELECT 1 FROM supplier_products WHERE product_id=?", (pid,)).fetchone():
-                c.execute("INSERT INTO supplier_products (supplier_id, product_id, unit_cost) VALUES (?,?,0)", (p["primary_supplier_id"], pid))
+                c.execute(
+                    "INSERT INTO supplier_products (supplier_id, product_id, unit_cost) VALUES (?,?,0)",
+                    (p["primary_supplier_id"], pid),
+                )
                 self.costs[(p["primary_supplier_id"], pid)] = 0.0
         c.execute("INSERT OR IGNORE INTO inventory (product_id, location_id, on_hand) SELECT p.id, l.id, 0 FROM products p CROSS JOIN locations l")  # fmt: skip
         placeholder = self.suppliers.get(PLACEHOLDER_SUPPLIER.lower())
