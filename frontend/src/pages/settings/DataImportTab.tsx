@@ -1,70 +1,147 @@
-// Settings > Data import: CSV/Excel upload and templates.
-import { useState } from 'react'
+// Settings > Data import. Upload any .csv or .xlsx files (any names), see what the app found in them, see a demo of
+// exactly what would change, then accept or reject. Nothing changes until Accept. Re-uploading adds and updates;
+// an import never deletes anything. The server does the work (backend/app/planning/import_*.py) in the background
+// for big files, so this page polls while it runs.
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from '../../api/client'
+import StatusMessage from '../../components/StatusMessage'
+import { setPreviewing } from '../../lib/importPreview'
 import { useApp } from '../../state/appContext'
+import MatchStep from './import/MatchStep'
+import ReportStep from './import/ReportStep'
+import { AiCard, HistoryCard, UndoCard } from './import/SideCards'
+import type { Decision, ImportResponse, Summary } from './import/types'
 
 const TEMPLATES = ['locations', 'suppliers', 'products', 'supplier_costs', 'inventory', 'sales', 'purchase_orders']
+const toBase64 = (f: File) => new Promise<string>((res, rej) => {
+  const r = new FileReader()
+  r.onload = () => res((r.result as string).split(',')[1])
+  r.onerror = rej
+  r.readAsDataURL(f)
+})
+
+function summaryText(s: Summary): string {
+  const t = s.totals
+  return `Import accepted: ${t.new.toLocaleString()} new, ${t.changed.toLocaleString()} changed, ${t.unchanged.toLocaleString()} unchanged, ${t.skipped.toLocaleString()} skipped.`
+    + (s.as_of ? ` Data is up to ${s.as_of}.` : '') + (s.replaced_sample ? ' The sample company was replaced.' : '')
+}
 
 export default function DataImportTab() {
-  const { user, refreshUser } = useApp()
-  const [files, setFiles] = useState<File[]>([])
+  const { refreshUser, go } = useApp()
+  const [data, setData] = useState<ImportResponse | null>(null)
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<Record<string, number | string> | null>(null)
   const [err, setErr] = useState<ApiError | null>(null)
-  const toB64 = (f: File) => new Promise<string>((res, rej) => {
-    const r = new FileReader()
-    r.onload = () => res((r.result as string).split(',')[1])
-    r.onerror = rej
-    r.readAsDataURL(f)
+  const [files, setFiles] = useState<File[]>([])
+  const [editing, setEditing] = useState(false)
+  const [done, setDone] = useState<string | null>(null)
+  const status = data?.state?.status
+
+  const load = useCallback(async () => {
+    try { setData(await api.get<ImportResponse>('/import/current')) } catch (e) { setErr(e as ApiError) }
+  }, [])
+  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (status !== 'analysing' && status !== 'building') return
+    const t = setInterval(load, 800)
+    return () => clearInterval(t)
+  }, [status, load])
+
+  /** Run one request; show its problems; show the new state. */
+  const act = async (fn: () => Promise<ImportResponse>, after?: (r: ImportResponse) => void) => {
+    setBusy(true); setErr(null); setDone(null)
+    try { const r = await fn(); setData(r); after?.(r) } catch (e) { setErr(e as ApiError) } finally { setBusy(false) }
+  }
+  const upload = () => act(async () => {
+    const payload = await Promise.all(files.map(async f => ({ name: f.name, content_base64: await toBase64(f) })))
+    setEditing(false); setFiles([])
+    return api.post<ImportResponse>('/import', { files: payload })
   })
-  const run = async () => {
-    if (!confirm('Importing replaces all of your organization\'s current planning data (including draft and open POs). Continue?')) return
-    setBusy(true); setErr(null); setResult(null)
-    try {
-      const payload = await Promise.all(files.map(async f => ({ name: f.name, content_base64: await toB64(f) })))
-      setResult(await api.post('/import', { files: payload }))
-      await refreshUser()
-    } catch (e) { setErr(e as ApiError) } finally { setBusy(false) }
+  const build = (decisions: Record<string, Decision>) => act(() => api.post('/import/current/build', { decisions }), () => setEditing(false))
+  const cancel = () => act(() => api.post('/import/current/reject'))
+  const accept = () => {
+    if (data?.state?.report?.replaces_sample && !confirm('This replaces the sample company with your data. You can undo it for 14 days. Continue?')) return
+    act(() => api.post('/import/current/accept'), r => { setPreviewing(false); setDone(r.summary ? summaryText(r.summary) : 'Import accepted.'); refreshUser() })
+  }
+  const preview = () => { setPreviewing(true); refreshUser(); go('dashboard') }
+  const undo = () => {
+    if (!confirm('Put your data back as it was before the last import? This also discards any work done in the app since then.')) return
+    act(() => api.post('/import/undo'), () => { setDone('The last import was undone.'); refreshUser() })
   }
   const sample = async () => {
     if (!confirm('Replace your current data with sample data?')) return
-    await api.post('/import/sample'); await refreshUser(); setResult({ sample: 'Sample data loaded' })
+    await api.post('/import/sample'); await refreshUser(); await load(); setDone('Sample data loaded.')
   }
+
+  const state = data?.state
+  const working = status === 'analysing' || status === 'building'
   return (
-    <div className="grid" style={{ maxWidth: 860 }}>
-      <div className="card">
-        <h2>Import your data</h2>
-        <p>
-          Currently using <b>{user!.data_source === 'sample' ? 'sample data' : 'your imported data'}</b>. Upload CSV files named after
-          the templates below, or one Excel workbook with a sheet for each. Every file is checked first. If anything's wrong, nothing changes and you'll see a list of problems.
-        </p>
-        <div className="field">
-          <label htmlFor="import-files">Files (.csv or .xlsx)</label>
-          <input id="import-files" type="file" multiple accept=".csv,.xlsx" onChange={e => setFiles([...(e.target.files ?? [])])} />
+    <div className="grid" style={{ maxWidth: 900 }}>
+      <StatusMessage msg={done} />
+      {err && (
+        <div className="notice error" role="alert">
+          <b>{err.message}</b>
+          {err.errors.length > 0 && <ul>{err.errors.map(e => <li key={e}>{e}</li>)}</ul>}
         </div>
-        {files.length > 0 && <p className="hint">{files.map(f => f.name).join(', ')}</p>}
-        <div className="toolbar">
-          <button className="btn primary" disabled={!files.length || busy} onClick={run}>{busy ? 'Importing...' : 'Validate and import'}</button>
-          <button className="btn" onClick={sample}>Load sample data instead</button>
-        </div>
-        <div role="status" aria-live="polite">
-          {result && <div className="notice">{'sample' in result ? 'Sample data loaded.' :
-            `Imported ${result.products} products, ${result.locations} locations, ${result.suppliers} suppliers, ${result.sales_rows} sales rows and ${result.purchase_orders} purchase orders. Data is as of ${result.as_of}.`}</div>}
-        </div>
-        {err && (
-          <div className="notice error" role="alert">
-            <b>{err.message}</b>
-            {err.errors.length > 0 && <ul>{err.errors.map(e => <li key={e}>{e}</li>)}</ul>}
+      )}
+      {!state && data && (
+        <div className="card">
+          <h2>Import your data</h2>
+          <p>
+            Currently using <b>{data.data_source === 'sample' ? 'sample data' : 'your imported data'}</b>. Upload any .csv or .xlsx files, with any file names,
+            one or several. We work out what each one holds (locations, suppliers, products, costs, stock, sales, purchase orders), show you what we found,
+            and show a demo of exactly what would change. <b>Nothing changes until you accept.</b> Importing adds and updates; it never deletes anything.
+            {data.data_source === 'sample' && ' Your first real import replaces the sample company.'}
+          </p>
+          <div className="field">
+            <label htmlFor="import-files">Files (.csv or .xlsx)</label>
+            <input id="import-files" type="file" multiple accept=".csv,.xlsx" onChange={e => setFiles([...(e.target.files ?? [])])} />
           </div>
-        )}
-      </div>
-      <div className="card">
-        <h2>Templates</h2>
-        <p>Required: locations, suppliers, products, supplier_costs, inventory and sales (daily, ideally 6&ndash;12 months). purchase_orders is optional. It powers supplier scores.</p>
-        <ul className="inline-list">
-          {TEMPLATES.map(t => <li key={t}><a href={`/api/import/templates/${t}.csv`} download>{t}.csv</a></li>)}
-        </ul>
-      </div>
+          {files.length > 0 && <p className="hint">{files.map(f => f.name).join(', ')}</p>}
+          <div className="toolbar">
+            <button className="btn primary" disabled={!files.length || busy} onClick={upload}>{busy ? 'Uploading…' : 'Upload and check the files'}</button>
+            <button className="btn" onClick={sample}>Load sample data instead</button>
+          </div>
+        </div>
+      )}
+      {working && state && (
+        <div className="card" role="status" aria-live="polite">
+          <h2>{status === 'analysing' ? 'Reading your files' : 'Working out what will change'}</h2>
+          <progress max={1} value={state.progress} aria-label="Progress" style={{ width: '100%' }} />
+          <p className="hint">{state.message}</p>
+        </div>
+      )}
+      {status === 'error' && state && (
+        <div className="card">
+          <h2>This import can&rsquo;t go ahead</h2>
+          <p>{state.error}</p>
+          {state.errors.length > 0 && <ul>{state.errors.map(e => <li key={e}>{e}</li>)}</ul>}
+          <div className="toolbar">
+            {state.analyses.length > 0 && <button className="btn" onClick={() => setEditing(true)}>Change the matching</button>}
+            <button className="btn primary" disabled={busy} onClick={cancel}>Start over</button>
+          </div>
+        </div>
+      )}
+      {data && state && (status === 'review' || (status === 'error' && editing) || (status === 'report' && editing)) && (
+        <MatchStep key={state.created_at + String(editing)} analyses={state.analyses} catalog={data.catalog} locations={data.locations}
+                   saved={state.decisions} busy={busy} onBuild={build} onCancel={cancel} />
+      )}
+      {data && state?.report && status === 'report' && !editing && (
+        <ReportStep report={state.report} catalog={data.catalog} busy={busy} onPreview={preview} onAccept={accept} onReject={cancel}
+                    onChangeMatching={() => setEditing(true)} />
+      )}
+      {data && !state && data.undo && <UndoCard undo={data.undo} busy={busy} onUndo={undo} />}
+      {data && !state && <HistoryCard history={data.history} />}
+      {data && !state && <AiCard ai={data.ai} busy={busy} onChange={on => act(() => api.put('/import/ai', { enabled: on }))} />}
+      {!state && (
+        <div className="card">
+          <h2>Templates</h2>
+          <p>You don&rsquo;t have to use these: any layout works. They are examples of the columns we look for. Sales ideally cover 6&ndash;12 months by day.</p>
+          <ul className="inline-list">
+            {TEMPLATES.map(t => <li key={t}><a href={`/api/import/templates/${t}.csv`} download>{t}.csv</a></li>)}
+          </ul>
+        </div>
+      )}
+      {working && <p className="hint">Big files are read in the background. You can leave this page open.</p>}
     </div>
   )
 }

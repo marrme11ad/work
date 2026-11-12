@@ -9,6 +9,7 @@ sets per request after authentication.
 import contextvars
 import os
 import re
+import shutil
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,17 +22,33 @@ def org_db_path(org_id: int) -> Path:
     return DATA_DIR / "orgs" / f"org_{org_id}.db"
 
 
+def preview_db_path(org_id: int) -> Path:
+    """The copy of an organization's data with an import applied, shown read-only until it is accepted."""
+    return DATA_DIR / "orgs" / f"org_{org_id}.preview.db"
+
+
+def undo_db_path(org_id: int) -> Path:
+    """The organization's data as it was just before its most recent import."""
+    return DATA_DIR / "orgs" / f"org_{org_id}.undo.db"
+
+
+def import_staging_dir(org_id: int) -> Path:
+    """Where the files of an import in progress wait. Removed on accept, on reject and after a day."""
+    return DATA_DIR / "imports" / f"org_{org_id}"
+
+
 def delete_org_files(org_id: int) -> None:
     """Remove an organization's database and anything SQLite or an interrupted import left beside it."""
     database = org_db_path(org_id)
-    importing = database.with_suffix(".importing")
-    for base in (database, importing):
+    for base in (database, database.with_suffix(".importing"), preview_db_path(org_id), undo_db_path(org_id)):
         for suffix in ("", "-journal", "-wal", "-shm"):
             Path(str(base) + suffix).unlink(missing_ok=True)
-    _migrated.discard(str(database))
+    shutil.rmtree(import_staging_dir(org_id), ignore_errors=True)
+    for path in (database, preview_db_path(org_id), undo_db_path(org_id)):
+        _migrated.discard(str(path))
 
 
-ORG_FILE_NAME = re.compile(r"^org_(\d+)\.(?:db|importing)(?:-journal|-wal|-shm)?$")
+ORG_FILE_NAME = re.compile(r"^org_(\d+)\.(?:db|importing|preview\.db|undo\.db)(?:-journal|-wal|-shm)?$")
 
 
 def org_files() -> list[tuple[int, Path]]:
@@ -47,6 +64,11 @@ def org_files() -> list[tuple[int, Path]]:
 
 def use_org(org_id: int) -> None:
     _current_db.set(org_db_path(org_id))
+
+
+def use_path(path: Path) -> None:
+    """Point the rest of this request at another database file (the read-only preview of an import)."""
+    _current_db.set(path)
 
 
 def current_db_path() -> Path:
@@ -120,7 +142,8 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
     ordered_date TEXT,
     expected_date TEXT,
     received_date TEXT,
-    note TEXT
+    note TEXT,
+    external_ref TEXT
 );
 
 CREATE TABLE IF NOT EXISTS po_lines (
@@ -206,6 +229,16 @@ SCHEMA += SIGNALS_SCHEMA
 _migrated: set[str] = set()
 
 
+def _upgrade(conn: sqlite3.Connection) -> None:
+    """Bring a database created by an older version up to date."""
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(purchase_orders)")}
+    if columns and "external_ref" not in columns:  # the reference from the file a purchase order was imported from
+        conn.execute("ALTER TABLE purchase_orders ADD COLUMN external_ref TEXT")
+    if columns:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_po_ref ON purchase_orders(external_ref)")
+    conn.commit()
+
+
 def connect(path: Path | None = None) -> sqlite3.Connection:
     path = path or current_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -214,6 +247,7 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     if str(path) not in _migrated:
         conn.executescript(SIGNALS_SCHEMA)
+        _upgrade(conn)
         _migrated.add(str(path))
     return conn
 

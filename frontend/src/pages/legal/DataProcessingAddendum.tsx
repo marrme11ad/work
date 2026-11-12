@@ -126,9 +126,11 @@ export default function DataProcessingAddendum() {
               countries and currencies. Listed so the Customer can see every third party involved.</td>
             <td><Value v="[FILL IN: check each service's terms and hosting]" /></td></tr>
           {site.signals_ai && (
-            <tr><td>Anthropic, PBC</td><td>AI reading of the public news headlines behind news signals</td>
-              <td>None. It receives public news headlines and the city or country they were found for. Listed so the Customer can see every
-                third party involved.</td><td><Value v="[FILL IN: e.g. USA]" /></td></tr>
+            <tr><td>Anthropic, PBC</td><td>AI reading of the public news headlines behind news signals; and, only if the Customer's administrator
+              turns on &ldquo;AI help with unclear files&rdquo; (off by default), suggesting what the columns of an uploaded file are</td>
+              <td>News: none, only public headlines and place names. File help: yes. At most 5 sample rows and the column titles of a file the built-in rules could
+                not place, with email addresses and phone numbers blanked, so they can still contain Customer Data such as product or supplier names.</td>
+              <td><Value v="[FILL IN: e.g. USA]" /></td></tr>
           )}
         </tbody>
       </table>

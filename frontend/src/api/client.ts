@@ -1,5 +1,7 @@
 // HTTP client for the backend API. Errors become ApiError; a 401 signs the user out.
 
+import { isPreviewing } from '../lib/importPreview'
+
 export class ApiError extends Error {
   status: number
   errors: string[]
@@ -15,7 +17,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: 'same-origin',
     ...init,
     // X-Requested-With is required by the server's CSRF check on state-changing requests
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json', 'X-Requested-With': 'fetch', ...init?.headers,
+      // looking around on the demo of an import: read the demo copy of the data (see lib/importPreview.ts)
+      ...(isPreviewing() && !path.startsWith('/import') ? { 'X-Import-Preview': '1' } : {}),
+    },
   })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
