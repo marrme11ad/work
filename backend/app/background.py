@@ -8,6 +8,7 @@ from datetime import datetime
 from .accounts import demo, users
 from .config import DIGEST_HOUR
 from .notifications import mailer, stock_digest
+from .planning import import_session
 from .signals import monitor
 
 log = logging.getLogger("background")
@@ -20,6 +21,7 @@ def _upkeep_loop():
             users.purge_expired()
             demo.purge_expired()
             mailer.purge_outbox()
+            import_session.purge_expired()
             if datetime.now().hour >= DIGEST_HOUR:
                 n = stock_digest.run_due_digests()
                 if n:

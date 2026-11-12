@@ -73,6 +73,9 @@ export default function PrivacyPolicy() {
         <li>Payments: Stripe, Inc. and its affiliates (<a href="https://stripe.com/privacy" rel="noopener noreferrer" target="_blank">Stripe's privacy policy</a>).
           When you pay, you're taken to Stripe's checkout and billing pages, which use Stripe's own cookies under Stripe's policy.</li>
         <li>Analytics, only if you consent: {site.analytics.provider} (<a href={site.analytics.privacy_url} rel="noopener noreferrer" target="_blank">their data policy</a>)</li>
+        <li>Anthropic, PBC, only if an administrator of your organization turns on &ldquo;AI help with unclear files&rdquo; in Settings &gt; Data import (off by default).
+          When a file you upload is one our built-in rules can't place, the column titles and at most 5 sample rows of that file are sent to Anthropic
+          to suggest what each column is. Email addresses and phone numbers in those rows are blanked first. Nothing else from your data is sent.</li>
         <li>Professional advisers, authorities when the law requires it, or a buyer if our business is sold (they must keep this policy's protections).</li>
       </ul>
       <p><b>We do not sell personal information, and we do not share it for cross-context behavioral advertising.</b></p>

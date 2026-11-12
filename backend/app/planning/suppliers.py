@@ -21,16 +21,19 @@ def supplier_scores() -> dict[int, dict]:
             )
             costs = rows(c, "SELECT * FROM supplier_products")
             open_pos = rows(c, "SELECT * FROM purchase_orders WHERE status='ordered'")
+        # A cost of 0 means "not known yet" (a product created by an import with placeholders): it is left out
+        # of cost comparisons instead of making every other supplier look infinitely expensive.
         min_cost: dict[int, float] = {}
         for sp in costs:
-            min_cost[sp["product_id"]] = min(min_cost.get(sp["product_id"], math.inf), sp["unit_cost"])
+            if sp["unit_cost"] > 0:
+                min_cost[sp["product_id"]] = min(min_cost.get(sp["product_id"], math.inf), sp["unit_cost"])
         today = as_of()
         out = {}
         for s in sups:
             sid = s["id"]
             my_pos = [p for p in pos if p["supplier_id"] == sid]
             my_lines = [line for line in lines if line["supplier_id"] == sid]
-            my_costs = [sp for sp in costs if sp["supplier_id"] == sid]
+            my_costs = [sp for sp in costs if sp["supplier_id"] == sid and sp["unit_cost"] > 0]
             delays = [
                 (date.fromisoformat(p["received_date"]) - date.fromisoformat(p["expected_date"])).days for p in my_pos
             ]
@@ -92,11 +95,12 @@ def supplier_options(product_id: int) -> list[dict]:
         opts = rows(c, "SELECT * FROM supplier_products WHERE product_id=?", (product_id,))
     if not opts:
         return []
-    cheapest = min(o["unit_cost"] for o in opts)
+    known = [o["unit_cost"] for o in opts if o["unit_cost"] > 0]
+    cheapest = min(known) if known else 0.0
     ranked = []
     for o in opts:
         s = scores[o["supplier_id"]]
-        premium = o["unit_cost"] / cheapest - 1
+        premium = o["unit_cost"] / cheapest - 1 if cheapest and o["unit_cost"] > 0 else 0.0
         value = s["score"] - premium * 80 - s["actual_lead_days"] * 0.3
         ranked.append(
             dict(

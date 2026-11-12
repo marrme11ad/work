@@ -382,6 +382,14 @@
   .hint { color: var(--muted); font-size: 12px; }
   .check { display: flex; gap: 9px; align-items: flex-start; margin: 8px 0; cursor: pointer; }
   .check input { margin-top: 3px; width: 16px; height: 16px; flex: none; }
+  .inline-check { font-weight: 400; font-size: 12.5px; margin-left: 8px; cursor: pointer; }
+  .inline-check input { width: auto; margin-right: 4px; }
+  .card progress { height: 10px; appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--surface-2); }
+  .card progress::-webkit-progress-bar { background: var(--surface-2); }
+  .card progress::-webkit-progress-value { background: var(--accent); transition: width .3s; }
+  .card progress::-moz-progress-bar { background: var(--accent); }
+  .card details { margin: 6px 0; }
+  .card details ul { margin: 6px 0 0; padding-left: 20px; }
   .consents { border: 0; padding: 0; margin: 4px 0 14px; }
   .card.narrow { max-width: 600px; }
 
