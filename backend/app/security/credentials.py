@@ -35,6 +35,8 @@ import sys
 import threading
 from pathlib import Path
 
+from .. import file_replace
+
 log = logging.getLogger("credentials")
 
 # Every secret the application knows, with what it is for. Other names in the secrets file are ignored.
@@ -143,14 +145,17 @@ def _read_environment() -> dict[str, str]:
 _lock = threading.Lock()
 _from_environment: dict[str, str] | None = None
 _from_file: dict[str, str] = {}
-_file_version: tuple | None = None  # (path, modification time) of the secrets file when it was last read
+_file_version: tuple | None = None  # what the secrets file looked like when it was last read (see _file_state)
 
 
 def _file_state(path: Path) -> tuple:
+    """Changes whenever the file is rewritten. The modification time alone can miss a change: on Windows it moves
+    in steps of about 16 milliseconds. Each rewrite is a new file (see _write_secrets_file), with a new file ID."""
     try:
-        return (str(path), path.stat().st_mtime_ns)
+        status = path.stat()
     except OSError:
         return (str(path), None)
+    return (str(path), status.st_mtime_ns, status.st_size, status.st_ino)
 
 
 def load() -> None:
@@ -206,7 +211,7 @@ def _write_secrets_file(path: Path, values: dict[str, str]) -> None:
         for name in sorted(values):
             f.write(f"{name}={values[name]}\n")
     os.chmod(temporary, OWNER_ONLY_FILE)  # in case a temporary file with wider permissions was left behind
-    os.replace(temporary, path)
+    file_replace.replace(temporary, path)
 
 
 def store(name: str, value: str) -> None:

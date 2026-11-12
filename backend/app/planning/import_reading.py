@@ -1,9 +1,14 @@
-"""Reading uploaded files: the first of the four parts of the import.
+"""Reading uploaded files: the first step of the data import.
 
-    data_import.py      reading        any .csv or .xlsx -> rows of text, with every safety limit
-    import_recognise.py recognising    what each sheet holds and which column is which
-    import_plan.py      changes        rows -> clean records, and the merge into a database with a change report
-    import_session.py   the workflow   analyse, demo, accept, reject, undo and the history
+The import is split into files by what each one does:
+
+    import_reading.py    reading        any .csv or .xlsx -> rows of text, with every safety limit
+    import_values.py     values         "$1,240.50", "11/02/2026" ... -> numbers and dates
+    import_recognise.py  recognising    what each sheet holds and which column is which
+    import_ai.py         AI help        optional, off by default: suggestions for sheets the rules can't place
+    import_plan.py       planning       rows -> clean records: everything the import wants to add or update
+    import_apply.py      applying       the plan -> a database, with a report of exactly what changed
+    import_session.py    the workflow   upload, analyse, demo, accept, reject, undo and the history
 
 Uploaded files are untrusted, so before anything is looked at:
 - the number of files, the size of each file and the number of rows are limited;

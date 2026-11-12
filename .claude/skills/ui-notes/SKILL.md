@@ -65,7 +65,8 @@ re-arm it when it expires while the user is still working on the UI):
 python3 -I frontend/dev/watch_ui_notes.py frontend/ui-notes.json
 ```
 
-It prints one line per new open note with `"send": true`. When one arrives, apply that note at once (steps 3-6
+On Windows, where `python3` may not exist, use `py -3 -I ...` or `python -I ...` instead. It prints one line per new
+open note with `"send": true`. When one arrives, apply that note at once (steps 3-6
 below, for that note only) and reply briefly with what changed. Also make sure the `frontend-live` preview is
 running (port 8000 for the built app, or `frontend-live` on 5173), since the tool only appears locally.
 
@@ -84,7 +85,7 @@ running (port 8000 for the built app, or `frontend-live` on 5173), since the too
    - Change one place, not a shared class, unless the note is clearly about every instance.
    - Use the colour tokens, never fixed colours, so light and dark both keep working. Check phones (under
      768px) as well when the element appears there.
-5. Make the edits, then run `npm run lint` and `npm run build` in `frontend/`.
+5. Make the edits, then run `npm run lint` and `npm run build` (from the project folder or from `frontend/`).
 6. Set each applied note to `"status": "done"` and add a short `"done_note"` (what you changed, in a few words). Keep
    every other field as it is. The Notes panel in the app shows these ticks. Then open the changed pages in the
    browser preview (`frontend-live`) to check them in light and dark, and at phone width if relevant.

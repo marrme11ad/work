@@ -18,7 +18,7 @@ from ..accounts.users import ROLES, iso, now
 from ..config import is_local_development, site
 from ..database import connect, delete_org_files, org_db_path, rows
 from ..notifications import mailer, stock_digest
-from ..planning import cache, data_import, import_ai, import_recognise, import_session, sample_data
+from ..planning import cache, import_ai, import_reading, import_recognise, import_session, sample_data
 from ..security import rate_limiting, validation
 from .dependencies import RowId, current_user, no_demo, require
 
@@ -348,10 +348,10 @@ def money_back_refund(user: dict = Depends(admin)):
 
 @router.get("/import/templates/{name}.csv", response_class=PlainTextResponse)
 def template(name: Annotated[str, Path(pattern=r"^[a-z_]{1,40}$")], user: dict = Depends(current_user)):
-    if name not in data_import.TEMPLATES:
+    if name not in import_reading.TEMPLATES:
         raise HTTPException(404, "Unknown template")
     return PlainTextResponse(
-        data_import.template_csv(name),
+        import_reading.template_csv(name),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{name}.csv"'},
     )
@@ -363,7 +363,7 @@ class ImportFile(BaseModel):
 
 
 class ImportBody(BaseModel):
-    files: list[ImportFile] = Field(min_length=1, max_length=data_import.MAX_FILES)
+    files: list[ImportFile] = Field(min_length=1, max_length=import_reading.MAX_FILES)
 
 
 class ImportUse(BaseModel):
@@ -387,8 +387,10 @@ class AiHelpBody(BaseModel):
     enabled: bool
 
 
-def _import_problems(problems: data_import.ImportErrors) -> HTTPException:
-    return HTTPException(422, {"message": "The import can't go ahead because of these problems:", "errors": problems.errors})
+def _import_problems(problems: import_reading.ImportErrors) -> HTTPException:
+    return HTTPException(
+        422, {"message": "The import can't go ahead because of these problems:", "errors": problems.errors}
+    )
 
 
 @router.post("/import", dependencies=demo_off)
@@ -397,7 +399,7 @@ def import_upload(body: ImportBody, user: dict = Depends(admin)):
     rate_limiting.imports_per_organization.check(str(user["org_id"]))
     try:
         import_session.start_analysis(user["org_id"], user["id"], [file.model_dump() for file in body.files])
-    except data_import.ImportErrors as problems:
+    except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     except import_session.Busy as busy:
         raise HTTPException(409, str(busy)) from None
@@ -426,7 +428,7 @@ def import_build(body: BuildBody, user: dict = Depends(admin)):
         import_session.start_build(
             user["org_id"], {key: decision.model_dump(exclude_none=True) for key, decision in body.decisions.items()}
         )
-    except data_import.ImportErrors as problems:
+    except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     return import_state(user=user)
 
@@ -436,7 +438,7 @@ def import_accept(user: dict = Depends(admin)):
     rate_limiting.imports_per_organization.check(str(user["org_id"]))
     try:
         summary = import_session.accept(user["org_id"], user["id"])
-    except data_import.ImportErrors as problems:
+    except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     except import_session.Busy as busy:
         raise HTTPException(409, str(busy)) from None
@@ -456,7 +458,7 @@ def import_reject(user: dict = Depends(admin)):
 def import_undo(user: dict = Depends(admin)):
     try:
         import_session.undo(user["org_id"])
-    except data_import.ImportErrors as problems:
+    except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     except import_session.Busy as busy:
         raise HTTPException(409, str(busy)) from None
@@ -487,7 +489,7 @@ def _csv_download(name: str, header: list[str], table_rows: list[list]) -> Plain
 def import_skipped(use: RowId, user: dict = Depends(admin)):
     try:
         header, table_rows = import_session.skipped_rows(user["org_id"], use - 1)
-    except data_import.ImportErrors as problems:
+    except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     return _csv_download(f"skipped-rows-{use}.csv", header, table_rows)
 
@@ -497,10 +499,12 @@ def import_complete_products(user: dict = Depends(admin)):
     """A products file with the SKUs that were created with placeholders, ready to be filled in and uploaded."""
     try:
         incomplete = import_session.incomplete_products(user["org_id"])
-    except data_import.ImportErrors as problems:
+    except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     header = ["sku", "name", "category", "price", "case_pack", "primary_supplier", "unit_cost"]
-    return _csv_download("products-to-complete.csv", header, [[p["sku"], p["name"], "", "", "", "", ""] for p in incomplete])
+    return _csv_download(
+        "products-to-complete.csv", header, [[p["sku"], p["name"], "", "", "", "", ""] for p in incomplete]
+    )
 
 
 @router.post("/import/sample")

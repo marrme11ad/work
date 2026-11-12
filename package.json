@@ -1,0 +1,22 @@
+{
+  "name": "supply-chain-ai",
+  "private": true,
+  "description": "Commands for running and checking the project that work the same on Windows, macOS and Linux. See README.md.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node scripts/run_python.mjs -m uvicorn app.main:app --port 8000",
+    "dev:backend": "node scripts/run_python.mjs -m uvicorn app.main:app --port 8000 --reload --reload-dir app",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "node scripts/run_python.mjs -m unittest",
+    "lint": "npm --prefix frontend run lint",
+    "check": "npm test && npm run lint && npm run build",
+    "python": "node scripts/run_python.mjs",
+    "outbox": "node scripts/run_python.mjs -m app.notifications.outbox",
+    "secrets": "node scripts/run_python.mjs -m app.security.credentials",
+    "privacy": "node scripts/run_python.mjs -m app.accounts.privacy_cli"
+  }
+}

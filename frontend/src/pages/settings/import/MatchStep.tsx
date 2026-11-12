@@ -1,6 +1,7 @@
 // Step 2: "what can I import?" What the app found in each file and sheet, in plain words, with a dropdown for
 // every guess. Choices are remembered by the server for the next file with the same columns.
 import { useMemo, useState } from 'react'
+import { DOT, ELLIPSIS } from '../../../utils/symbols'
 import type { Analysis, Catalog, DateOrder, Decision, Use } from './types'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -85,7 +86,7 @@ function SheetCard({ analysis: a, catalog, locations, decision, onChange }: Shee
                             {a.headers.map((h, j) => <option key={j} value={j}>{h}</option>)}
                           </select>
                         </td>
-                        <td className="hint">{value != null ? a.samples[value]?.join(' · ') : ''}</td>
+                        <td className="hint">{value != null ? a.samples[value]?.join(` ${DOT} `) : ''}</td>
                       </tr>
                     )
                   })}
@@ -98,7 +99,7 @@ function SheetCard({ analysis: a, catalog, locations, decision, onChange }: Shee
       {!decision.skip && (
         <div className="toolbar">
           <select aria-label="Also use this file for" value="" onChange={e => e.target.value && addKind(e.target.value)}>
-            <option value="">{decision.uses.length ? 'Also use this file for…' : 'Choose what this file holds…'}</option>
+            <option value="">{`${decision.uses.length ? 'Also use this file for' : 'Choose what this file holds'}${ELLIPSIS}`}</option>
             {Object.entries(catalog).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
           </select>
         </div>

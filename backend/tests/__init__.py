@@ -1,6 +1,8 @@
-"""Security and behaviour tests. Run them from the backend folder:
+"""Security and behaviour tests. Run them from the project folder, on any system:
 
-    .venv/bin/python -m unittest
+    npm test
+
+(which runs "python -m unittest" in the backend folder with the backend's own Python, backend/.venv).
 
 They use a throw-away data folder and secrets file created here, never the real ones, and they never
 contact another service: outbound requests are replaced with stand-ins inside each test.

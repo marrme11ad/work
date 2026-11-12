@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-from app.planning import data_import
+from app.planning import import_reading
 from app.security import credentials, outbound_http
 from app.signals import source_cache, sources
 from tests.support import API_KEY
@@ -98,8 +98,8 @@ class SourceRequestTest(unittest.TestCase):
 
 class ImportLimitTest(unittest.TestCase):
     def _errors(self, files) -> list[str]:
-        with self.assertRaises(data_import.ImportErrors) as raised:
-            data_import.read_files(files)
+        with self.assertRaises(import_reading.ImportErrors) as raised:
+            import_reading.read_files(files)
         return raised.exception.errors
 
     def test_only_csv_and_xlsx_files_are_read(self):
@@ -116,9 +116,9 @@ class ImportLimitTest(unittest.TestCase):
         self.assertIn("valid CSV", self._errors([_upload("sales.csv", b"date,sku\n" + b"x" * 200_000)])[0])
 
     def test_too_many_files_or_rows_are_refused(self):
-        many = [_upload("sales.csv", b"date,sku,location,qty\n")] * (data_import.MAX_FILES + 1)
+        many = [_upload("sales.csv", b"date,sku,location,qty\n")] * (import_reading.MAX_FILES + 1)
         self.assertIn("at most", self._errors(many)[0])
-        with mock.patch.object(data_import, "MAX_ROWS_PER_TABLE", 3):
+        with mock.patch.object(import_reading, "MAX_ROWS_PER_TABLE", 3):
             rows = b"date,sku,location,qty\n" + b"2026-01-01,A,East,1\n" * 5
             self.assertIn("rows", self._errors([_upload("sales.csv", rows)])[0])
 
@@ -128,23 +128,25 @@ class ImportLimitTest(unittest.TestCase):
             z.writestr("xl/worksheets/sheet1.xml", b"0" * 5_000_000)  # 5 MB of zeros packs down to a few kB
         self.assertLess(len(archive.getvalue()), 50_000)
         with (
-            mock.patch.object(data_import, "MAX_UNPACKED_BYTES", 1_000_000),
-            mock.patch.object(data_import, "load_workbook") as opened,
+            mock.patch.object(import_reading, "MAX_UNPACKED_BYTES", 1_000_000),
+            mock.patch.object(import_reading, "load_workbook") as opened,
         ):
             self.assertIn("too large", self._errors([_upload("bomb.xlsx", archive.getvalue())])[0])
         opened.assert_not_called()
 
     def test_windows_text_is_read(self):
+        zurich = "Z\N{LATIN SMALL LETTER U WITH DIAERESIS}rich"  # a letter that each encoding writes differently
         for encoding in ("utf-8", "utf-8-sig", "cp1252", "utf-16"):
             with self.subTest(encoding):
-                sheet = data_import.read_files([_upload("any name.csv", "name;city\r\nEast;Zürich\r\n".encode(encoding))])[0]
-                self.assertEqual(sheet.grid, [["name", "city"], ["East", "Zürich"]])
+                text = f"name;city\r\nEast;{zurich}\r\n"
+                sheet = import_reading.read_files([_upload("any name.csv", text.encode(encoding))])[0]
+                self.assertEqual(sheet.grid, [["name", "city"], ["East", zurich]])
 
     def test_long_values_and_hidden_line_breaks_are_not_accepted_as_values(self):
-        data_import.clean_text("x" * data_import.MAX_TEXT_LENGTH)
+        import_reading.clean_text("x" * import_reading.MAX_TEXT_LENGTH)
         for bad in ("x" * 300, "East\nDC", "tab\x00"):
             with self.subTest(bad), self.assertRaises(ValueError):
-                data_import.clean_text(bad)
+                import_reading.clean_text(bad)
 
     def test_spreadsheets_are_read_with_the_hardened_xml_parser(self):
         import openpyxl.xml

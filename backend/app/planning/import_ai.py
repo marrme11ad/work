@@ -86,7 +86,9 @@ def _ask(sample: dict) -> dict | None:
         f"Kinds and fields the app can import:\n{json.dumps(catalog)}\n\n"
         f"The sheet (column index = position in titles, starting at 0):\n<sheet>\n{json.dumps(sample)}\n</sheet>"
     )
-    client = anthropic.Anthropic(api_key=api_key.reveal(), base_url=news_ai.ANTHROPIC_API_URL, timeout=60.0, max_retries=1)
+    client = anthropic.Anthropic(
+        api_key=api_key.reveal(), base_url=news_ai.ANTHROPIC_API_URL, timeout=60.0, max_retries=1
+    )
     try:
         source_cache.count_ai_call()
         response = client.beta.messages.create(

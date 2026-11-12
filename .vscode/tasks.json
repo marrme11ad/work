@@ -1,5 +1,6 @@
 {
-  // Terminal > Run Task... (or Cmd+Shift+B for "Run app (live reload)").
+  // Terminal > Run Task... (or Ctrl+Shift+B / Cmd+Shift+B for "Run app (live reload)").
+  // Every task runs an npm command from package.json, so the same tasks work on Windows, macOS and Linux.
   "version": "2.0.0",
   "tasks": [
     {
@@ -13,7 +14,7 @@
     {
       "label": "Backend (auto-reload)",
       "type": "shell",
-      "command": "${workspaceFolder}/backend/.venv/bin/uvicorn app.main:app --app-dir backend --port 8000 --reload --reload-dir backend/app",
+      "command": "npm run dev:backend",
       "options": { "cwd": "${workspaceFolder}" },
       "isBackground": true,
       "presentation": { "group": "app", "panel": "dedicated", "reveal": "always" },
@@ -47,15 +48,16 @@
       "label": "Run backend tests",
       "detail": "Security and behaviour tests. They use a throw-away data folder and never call outside services.",
       "type": "shell",
-      "command": "${workspaceFolder}/backend/.venv/bin/python -m unittest",
-      "options": { "cwd": "${workspaceFolder}/backend" },
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}" },
       "group": "test",
       "problemMatcher": []
     },
     {
-      "label": "Install dependencies (first time)",
+      "label": "Set up (first time, and after pulling changes)",
+      "detail": "Python environment and packages, frontend packages, and a fresh frontend build",
       "type": "shell",
-      "command": "cd backend && ([ -d .venv ] || python3 -m venv .venv) && .venv/bin/pip install -r requirements.txt && cd ../frontend && npm install",
+      "command": "npm run setup",
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": []
     }

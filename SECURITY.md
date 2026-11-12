@@ -24,15 +24,16 @@ leak them. The code that handles them is `backend/app/security/credentials.py`.
 is hidden, so it does not end up in your terminal history:
 
 ```bash
-cd backend
-.venv/bin/python -m app.security.credentials set STRIPE_SECRET_KEY
-.venv/bin/python -m app.security.credentials list      # what is set and where it comes from (never the value)
-.venv/bin/python -m app.security.credentials remove STRIPE_SECRET_KEY
-.venv/bin/python -m app.security.credentials path      # where the file is
+npm run secrets -- set STRIPE_SECRET_KEY
+npm run secrets -- list      # what is set and where it comes from (never the value)
+npm run secrets -- remove STRIPE_SECRET_KEY
+npm run secrets -- path      # where the file is
 ```
 
-They are saved in `~/.config/supply-chain-ai/secrets.env`, outside the project, readable by your user
-only. The server refuses to start if any other user of the computer could read that file.
+They are saved outside the project, in `~/.config/supply-chain-ai/secrets.env` on macOS and Linux and in
+`%APPDATA%\supply-chain-ai\secrets.env` on Windows. On macOS and Linux the file is readable by your user only,
+and the server refuses to start if any other user of the computer could read it. On Windows the file is private
+because your user profile folder is.
 
 **On a server** use the hosting provider's secret manager. The app reads each secret from, in order:
 
@@ -65,7 +66,7 @@ Every cross-cutting protection lives in `backend/app/security/`.
 | **Finding out who has an account** | Sign-up and "forgot my password" answer the same way, and take the same time, for every address: the request only checks its input and the real work happens afterwards in a background worker. Inviting an address never shows whether it has an account in another organization. | `api/auth.py`, `deferred.py`, `api/settings.py` |
 | **Stolen or reused emailed links** | Links hold a random token stored only as a hash. A link works once, even if it is opened twice at the same moment; asking for a new one cancels the old one; a password reset signs every device out and emails the owner. Tokens travel in the request body, are removed from the browser's address bar when the page opens, and are masked in the access log. | `accounts/users.py`, `frontend/src/utils/linkToken.ts`, `security/log_safety.py` |
 | **Flooding and exhausting the server** | Limits per network address and per recipient on sign-ups, demos, emails, public forms and emailed links; a ceiling on API calls per signed-in person; at most four password hashes at once; background work runs on a fixed number of threads with fixed-size waiting lists; caches and limiter tables have a maximum size. | `security/rate_limiting.py`, `deferred.py`, `accounts/passwords.py`, `planning/cache.py` |
-| **Oversized or malicious uploads** | Requests over 1 MB are refused before they are read; only a signed-in admin may upload a data file (up to `MAX_IMPORT_MB`). Spreadsheets are checked for "zip bombs" and parsed with a hardened XML reader; rows and text lengths are limited. Uploaded files wait in a staging folder and are deleted on accept, reject or after 24 hours; the preview of an import is read-only (every change request is refused). | `security/request_guards.py`, `planning/data_import.py` |
+| **Oversized or malicious uploads** | Requests over 1 MB are refused before they are read; only a signed-in admin may upload a data file (up to `MAX_IMPORT_MB`). Spreadsheets are checked for "zip bombs" and parsed with a hardened XML reader; rows and text lengths are limited. Uploaded files wait in a staging folder and are deleted on accept, reject or after 24 hours; the preview of an import is read-only (every change request is refused). | `security/request_guards.py`, `planning/import_reading.py` |
 | **Email header or content injection** | Email addresses and names are validated on the way in; everything placed in an HTML email is escaped. The mail server's certificate is verified. | `security/validation.py`, `notifications/` |
 | **One customer reading another's data** | Each organization has its own database file, chosen from the signed-in session, never from the request. | `database.py`, `api/dependencies.py` |
 | **Other users of the server reading data** | The data folder and everything in it is readable by the server's own user only. | `security/storage.py` |
@@ -82,8 +83,7 @@ Every cross-cutting protection lives in `backend/app/security/`.
 ## How to check
 
 ```bash
-cd backend
-.venv/bin/python -m unittest            # they never touch real data or call outside services
+npm test            # from the project folder; they never touch real data or call outside services
 ```
 
 Optional scanners (install them in a separate environment, not in the project):

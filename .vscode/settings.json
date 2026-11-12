@@ -1,5 +1,6 @@
 {
-  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
+  // The Python interpreter is not set here: its path differs between Windows (backend\.venv\Scripts\python.exe) and
+  // macOS (backend/.venv/bin/python). Pick backend/.venv once with "Python: Select Interpreter" (see README.md).
   "python.analysis.extraPaths": ["${workspaceFolder}/backend"],
   "files.exclude": { "**/__pycache__": true, "**/.DS_Store": true },
   "search.exclude": { "frontend/dist": true, "frontend/node_modules": true, "backend/.venv": true, "backend/data": true },

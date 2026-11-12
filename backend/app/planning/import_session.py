@@ -12,7 +12,6 @@ The first real import replaces the sample company instead of merging with it.
 
 import json
 import logging
-import os
 import shutil
 import sqlite3
 import threading
@@ -20,6 +19,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .. import file_replace
 from ..accounts import users
 from ..accounts.users import iso, now
 from ..database import (
@@ -32,15 +32,16 @@ from ..database import (
     undo_db_path,
     use_path,
 )
-from . import cache, data_import, import_apply, import_plan, import_recognise
-from .data_import import ImportErrors
+from . import cache, import_apply, import_plan, import_reading, import_recognise
+from .import_reading import ImportErrors
 
 log = logging.getLogger("import")
 
 STAGING_HOURS = 24
 UNDO_DAYS = 14
 HISTORY_SHOWN = 10
-_locks: dict[int, threading.Lock] = {}
+_locks: dict[int, threading.Lock] = {}  # one accept, reject or undo at a time
+_state_locks: dict[int, threading.RLock] = {}  # one reader or writer of the state file at a time
 _threads: dict[int, threading.Thread] = {}
 _sheets_in_memory: dict[int, list] = {}  # re-read from the staged files if the server restarted
 
@@ -54,6 +55,13 @@ def _lock(org_id: int) -> threading.Lock:
 
 
 # ---------------------------------------------------------------- state file
+# The page polls the state while a background step writes its progress into it. Every read and write holds the
+# organization's state lock, so an update never overwrites another one it didn't see, and on Windows a write never
+# meets the file still open for reading (Windows can't replace a file that is open).
+
+
+def _state_lock(org_id: int) -> threading.RLock:
+    return _state_locks.setdefault(org_id, threading.RLock())
 
 
 def _state_path(org_id: int) -> Path:
@@ -61,40 +69,47 @@ def _state_path(org_id: int) -> Path:
 
 
 def load_state(org_id: int) -> dict | None:
-    try:
-        state = json.loads(_state_path(org_id).read_text())
-    except (OSError, ValueError):
-        return None
-    started = datetime.fromisoformat(state["created_at"])
-    if now() - started > timedelta(hours=STAGING_HOURS) and state["status"] not in ("analysing", "building"):
-        discard(org_id)
-        return None
-    return state
+    with _state_lock(org_id):
+        try:
+            state = json.loads(_state_path(org_id).read_text(encoding="utf-8"))
+            started = datetime.fromisoformat(state["created_at"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        if now() - started > timedelta(hours=STAGING_HOURS) and state["status"] not in ("analysing", "building"):
+            discard(org_id)
+            return None
+        return state
 
 
 def save_state(org_id: int, state: dict) -> None:
-    folder = import_staging_dir(org_id)
-    folder.mkdir(parents=True, exist_ok=True)
-    tmp = folder / "state.json.tmp"
-    tmp.write_text(json.dumps(state))
-    os.replace(tmp, folder / "state.json")
+    with _state_lock(org_id):
+        folder = import_staging_dir(org_id)
+        folder.mkdir(parents=True, exist_ok=True)
+        tmp = folder / "state.json.tmp"
+        tmp.write_text(json.dumps(state), encoding="utf-8")
+        file_replace.replace(tmp, folder / "state.json")
 
 
 def _update(org_id: int, **fields) -> dict:
-    state = load_state(org_id) or {}
-    state.update(fields)
-    save_state(org_id, state)
-    return state
+    """Change some fields of the state. Does nothing if the import was rejected or expired in the meantime."""
+    with _state_lock(org_id):
+        state = load_state(org_id)
+        if state is None:
+            return {}
+        state.update(fields)
+        save_state(org_id, state)
+        return state
 
 
 def discard(org_id: int) -> None:
     """Delete everything an import in progress left behind: its files, the demo copy and the plan."""
-    _sheets_in_memory.pop(org_id, None)
-    shutil.rmtree(import_staging_dir(org_id), ignore_errors=True)
-    preview = preview_db_path(org_id)
-    cache.invalidate_path(preview)
-    for suffix in ("", "-journal", "-wal", "-shm"):
-        Path(str(preview) + suffix).unlink(missing_ok=True)
+    with _state_lock(org_id):
+        _sheets_in_memory.pop(org_id, None)
+        shutil.rmtree(import_staging_dir(org_id), ignore_errors=True)
+        preview = preview_db_path(org_id)
+        cache.invalidate_path(preview)
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            Path(str(preview) + suffix).unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- remembered choices
@@ -140,10 +155,10 @@ def start_analysis(org_id: int, user_id: int, files: list[dict]) -> dict:
     """Store the uploaded files and start reading them. Raises ImportErrors for files that can't be used at all."""
     if (state := load_state(org_id)) and state["status"] in ("analysing", "building"):
         raise Busy("Another import step is still running. Wait for it to finish.")
-    data_import.check_upload_names(files)
-    raws = [(f["name"], data_import.decode_upload(f)) for f in files]
+    import_reading.check_upload_names(files)
+    raws = [(f["name"], import_reading.decode_upload(f)) for f in files]
     for name, raw in raws:
-        data_import.precheck_upload(name, raw)
+        import_reading.precheck_upload(name, raw)
     discard(org_id)
     folder = import_staging_dir(org_id)
     folder.mkdir(parents=True, exist_ok=True)
@@ -214,7 +229,7 @@ def _staged_sheets(org_id: int, progress=None) -> list:
         raw = (import_staging_dir(org_id) / f"upload_{n}.bin").read_bytes()
         if progress:
             progress(n / len(state["files"]), f"Reading {file['name']}")
-        sheets.extend(data_import.read_bytes(file["name"], raw))
+        sheets.extend(import_reading.read_bytes(file["name"], raw))
     _sheets_in_memory[org_id] = sheets
     return sheets
 
@@ -270,7 +285,14 @@ def start_build(org_id: int, decisions: dict) -> dict:
         raise ImportErrors(["Nothing to import: no file was matched to the kind of data it holds."])
     _remember(org_id, state["analyses"], decisions)
     state = _update(
-        org_id, status="building", progress=0.0, message="Starting", decisions=decisions, report=None, error=None, errors=[]
+        org_id,
+        status="building",
+        progress=0.0,
+        message="Starting",
+        decisions=decisions,
+        report=None,
+        error=None,
+        errors=[],
     )
     _run(org_id, _build)
     return state
@@ -362,7 +384,7 @@ def _build(org_id: int) -> None:
         "incomplete": report["incomplete"],
     }
     report["uses"] = [{k: u[k] for k in ("index", "label", "kind", "headers", "header_row")} for u in uses]
-    (folder / "extra.json").write_text(json.dumps(extra))
+    (folder / "extra.json").write_text(json.dumps(extra), encoding="utf-8")
     _update(org_id, progress=0.7, message="Working out what changes in your plan")
     before = snapshot(live)
     after = snapshot(preview)
@@ -426,7 +448,9 @@ def accept(org_id: int, user_id: int) -> dict:
         plan = import_plan.load_plan(folder)
         uses = import_plan.resolve_uses(state["analyses"], state["decisions"], None)
         sales_path = import_plan.plan_files(folder)[1]
-        previous_source = (users.one("SELECT data_source FROM organizations WHERE id=?", (org_id,)) or {})["data_source"]
+        previous_source = (users.one("SELECT data_source FROM organizations WHERE id=?", (org_id,)) or {})[
+            "data_source"
+        ]
         connect(live).close()
         _backup(live, undo_db_path(org_id))  # the way back
         if fresh:
@@ -443,7 +467,7 @@ def accept(org_id: int, user_id: int) -> dict:
                 c.close()
             for suffix in ("-journal", "-wal", "-shm"):
                 Path(str(live) + suffix).unlink(missing_ok=True)
-            os.replace(tmp, live)
+            file_replace.replace(tmp, live)
         else:
             c = _open_for_import(live)
             try:
@@ -517,7 +541,7 @@ def undo(org_id: int) -> dict:
         live, backup = org_db_path(org_id), undo_db_path(org_id)
         for suffix in ("-journal", "-wal", "-shm"):
             Path(str(live) + suffix).unlink(missing_ok=True)
-        os.replace(backup, live)
+        file_replace.replace(backup, live)
         with users.conn() as c:
             row = c.execute("SELECT previous_source FROM import_history WHERE id=?", (available["id"],)).fetchone()
             c.execute("UPDATE organizations SET data_source=? WHERE id=?", (row["previous_source"], org_id))
@@ -540,7 +564,7 @@ def skipped_rows(org_id: int, use_index: int) -> tuple[list[str], list[list]]:
         raise ImportErrors(["Unknown file."])
     folder = import_staging_dir(org_id)
     plan = import_plan.load_plan(folder)
-    extra = json.loads((folder / "extra.json").read_text())
+    extra = json.loads((folder / "extra.json").read_text(encoding="utf-8"))
     rows = plan["skipped"].get(str(use_index), []) + extra["skipped"].get(str(use_index), [])
     return ["Row in the file", "Why it was skipped", *use["headers"]], rows
 
@@ -549,7 +573,7 @@ def incomplete_products(org_id: int) -> list[dict]:
     state = load_state(org_id)
     if not state or not state["report"]:
         raise ImportErrors(["There is no report."])
-    return json.loads((import_staging_dir(org_id) / "extra.json").read_text())["incomplete"]
+    return json.loads((import_staging_dir(org_id) / "extra.json").read_text(encoding="utf-8"))["incomplete"]
 
 
 # ---------------------------------------------------------------- clean-up
