@@ -6,71 +6,15 @@
 //    Claude chat is watching that file, Claude picks it up within seconds and makes the change, or
 //  - Save for later: saved the same way; type /ui-notes to Claude to apply every open note at once.
 // Either way Claude marks the note done, which the Notes panel shows. "Copy text" is there as a fallback.
-import { Check, ClipboardCopy, Crosshair, Loader2, MessageSquarePlus, Send, Trash2, X } from 'lucide-react'
+//
+// "Edit look" (UiEditor.tsx) is the hands-on way: change colours, sizes and spacing, drag parts to new places, and
+// send exactly that to Claude.
+import { Check, ClipboardCopy, Crosshair, Loader2, MessageSquarePlus, Paintbrush, Send, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-
-interface ElementInfo {
-  tag: string; text: string; classes: string; selector: string; label: string; context: string
-  rect: { x: number; y: number; width: number; height: number }
-}
-export interface UiNote {
-  id: string; created_at: string; status: 'open' | 'done'; route: string; viewport: string; theme: 'light' | 'dark'
-  element: ElementInfo; quick: string[]; comment: string; send?: boolean; done_note?: string
-}
+import { addNote, describe, isOurs, loadNotes, newId, pageFacts, ROOT_ID, saveNotes, type ElementInfo, type UiNote } from './shared'
+import UiEditor from './UiEditor'
 
 const QUICK = ["I don't like it", 'Too big', 'Too small', 'Colour', 'Spacing', 'Alignment', 'Wording', 'Remove it', 'Make it stand out']
-const ROOT_ID = 'ui-notes-root'
-const NOTES_URL = '/api/dev/ui-notes'
-// X-Requested-With is the header the server's forged-request check expects from our own pages
-const HEADERS = { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }
-
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3)}...` : s)
-const squash = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
-
-/** A CSS path to the element: tag, id or two classes, and position among siblings, for up to 6 levels. */
-function selectorFor(el: Element): string {
-  const parts: string[] = []
-  let node: Element | null = el
-  while (node && node !== document.body && parts.length < 6) {
-    let part = node.tagName.toLowerCase()
-    if (node.id && node.id !== 'root') { parts.unshift(`${part}#${node.id}`); break }
-    const cls = Array.from(node.classList).filter(c => !c.includes(':') && !c.includes('[')).slice(0, 2)
-    if (cls.length) part += '.' + cls.join('.')
-    const parent: Element | null = node.parentElement
-    if (parent) {
-      const same = Array.from(parent.children).filter(c => c.tagName === node!.tagName)
-      if (same.length > 1) part += `:nth-of-type(${same.indexOf(node) + 1})`
-    }
-    parts.unshift(part)
-    node = parent
-  }
-  return parts.join(' > ')
-}
-
-/** Where the element sits: the page heading and the nearest section or card heading above it on the page. */
-function contextFor(el: Element): string {
-  const page = squash(document.querySelector('main h1')?.textContent)
-  let section = ''
-  for (const h of Array.from(document.querySelectorAll('main h2, main h3'))) {
-    if (h === el || h.contains(el)) break
-    if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) section = squash(h.textContent)
-    else break
-  }
-  return [page, section].filter(Boolean).join(' > ')
-}
-
-function describe(el: Element): ElementInfo {
-  const r = el.getBoundingClientRect()
-  return {
-    tag: el.tagName.toLowerCase(),
-    text: clip(squash((el as HTMLElement).innerText ?? el.textContent), 160),
-    classes: typeof el.className === 'string' ? clip(el.className, 200) : '',
-    selector: selectorFor(el),
-    label: squash(el.getAttribute('aria-label')),
-    context: contextFor(el),
-    rect: { x: Math.round(r.x), y: Math.round(r.y + window.scrollY), width: Math.round(r.width), height: Math.round(r.height) },
-  }
-}
 
 function asRequest(n: Pick<UiNote, 'route' | 'viewport' | 'theme' | 'element' | 'quick' | 'comment'>): string {
   const e = n.element
@@ -84,18 +28,10 @@ function asRequest(n: Pick<UiNote, 'route' | 'viewport' | 'theme' | 'element' | 
   ].filter(Boolean).join('\n')
 }
 
-async function load(): Promise<UiNote[]> {
-  const r = await fetch(NOTES_URL, { headers: HEADERS })
-  return r.ok ? r.json() : []
-}
-async function save(notes: UiNote[]): Promise<UiNote[]> {
-  const r = await fetch(NOTES_URL, { method: 'PUT', headers: HEADERS, body: JSON.stringify(notes) })
-  if (!r.ok) throw new Error('Could not save the note: is the backend running on this computer?')
-  return r.json()
-}
-
 export default function UiNotes() {
   const [picking, setPicking] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const stopEditing = useCallback(() => setEditing(false), [])
   const [panel, setPanel] = useState(false)
   const [hover, setHover] = useState<{ rect: DOMRect; name: string } | null>(null)
   const [picked, setPicked] = useState<{ el: Element; info: ElementInfo } | null>(null)
@@ -106,7 +42,7 @@ export default function UiNotes() {
   const [manualCopy, setManualCopy] = useState<string | null>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
 
-  const refresh = useCallback(() => { load().then(setNotes).catch(() => {}) }, [])
+  const refresh = useCallback(() => { loadNotes().then(setNotes).catch(() => {}) }, [])
   useEffect(refresh, [refresh])
   // While a sent note waits for Claude, check every few seconds so its tick appears without reloading.
   const waiting = notes.some(n => n.send && n.status === 'open')
@@ -120,7 +56,7 @@ export default function UiNotes() {
   // Picking: highlight what's under the pointer, take it on click, Esc to stop.
   useEffect(() => {
     if (!picking) return
-    const ours = (t: EventTarget | null) => t instanceof Element && !!t.closest(`#${ROOT_ID}`)
+    const ours = isOurs
     const onMove = (e: MouseEvent) => {
       if (ours(e.target)) { setHover(null); return }
       const el = e.target as Element
@@ -164,14 +100,13 @@ export default function UiNotes() {
   }, [picked])
 
   const draft = () => ({
-    route: window.location.hash.replace(/^#/, '') || '/', viewport: `${window.innerWidth}x${window.innerHeight}`,
-    theme: (document.documentElement.classList.contains('dark') ? 'dark' : 'light') as UiNote['theme'],
+    ...pageFacts(),
     element: picked!.info, quick: quick.length || comment.trim() ? quick : ["I don't like it"], comment: comment.trim(),
   })
   const saveNote = async (send: boolean) => {
-    const note: UiNote = { id: crypto.randomUUID().slice(0, 8), created_at: new Date().toISOString(), status: 'open', ...draft(), send }
+    const note: UiNote = { id: newId(), created_at: new Date().toISOString(), status: 'open', ...draft(), send }
     try {
-      setNotes(await save([...(await load()), note]))
+      setNotes(await addNote(note))
       setPicked(null)
       setFlash(send
         ? 'Sent to Claude. It will make the change if the chat is open; the note is ticked off in Notes when done.'
@@ -183,7 +118,7 @@ export default function UiNotes() {
     try { await navigator.clipboard.writeText(text); setFlash(done) } catch { setManualCopy(text) }
   }
   const copyNow = async () => { const text = asRequest(draft()); setPicked(null); await copyText(text, 'Copied. Paste it into the Claude chat.') }
-  const remove = async (id: string) => setNotes(await save((await load()).filter(n => n.id !== id)))
+  const remove = async (id: string) => setNotes(await saveNotes((await loadNotes()).filter(n => n.id !== id)))
   const copyAll = async () => {
     const open = notes.filter(n => n.status === 'open')
     await copyText(open.map((n, i) => `${i + 1}. ${asRequest(n)}`).join('\n\n'), `Copied ${open.length} open note${open.length === 1 ? '' : 's'}.`)
@@ -274,7 +209,7 @@ export default function UiNotes() {
                   {n.status === 'done' ? <Check className="h-3 w-3" /> : n.send && <Loader2 className="h-4 w-4 animate-spin" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block font-medium ${n.status === 'done' ? 'text-[#888] line-through' : ''}`}>{[n.quick.join(', '), n.comment].filter(Boolean).join(': ')}</span>
+                  <span className={`block font-medium whitespace-pre-line ${n.status === 'done' ? 'text-[#888] line-through' : ''}`}>{[n.quick.join(', '), n.comment].filter(Boolean).join(': ')}</span>
                   <span className="block truncate text-[11.5px] text-[#777]">#{n.route} &middot; &lt;{n.element.tag}&gt; {n.element.text || n.element.context}</span>
                   {n.done_note && <span className="block text-[11.5px] text-[#16a34a]">{n.done_note}</span>}
                   {n.status === 'open' && n.send && <span className="block text-[11.5px] text-[#ea580c]">Sent to Claude, waiting for the change</span>}
@@ -307,8 +242,14 @@ export default function UiNotes() {
         <div role="status" className="fixed bottom-[132px] left-1/2 max-w-[90vw] -translate-x-1/2 rounded-xl bg-[#111] px-4 py-2.5 text-[13px] text-white shadow-lg max-md:bottom-[150px]" style={{ zIndex: 2147483003 }}>{flash}</div>
       )}
 
+      <UiEditor open={editing} notes={notes} onClose={stopEditing} onSaved={(all, message) => { setNotes(all); setFlash(message) }} />
+
       <div className="fixed bottom-4 left-4 flex gap-2 max-md:bottom-[84px]" style={{ zIndex: 2147482998 }}>
-        <button type="button" onClick={() => { setPicked(null); setPicking(p => !p) }} aria-pressed={picking}
+        <button type="button" onClick={() => { setPicked(null); setPicking(false); setEditing(e => !e) }} aria-pressed={editing}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold shadow-lg ${editing ? 'bg-[#2563eb] text-white' : 'bg-[#111] text-white hover:bg-[#333]'}`}>
+          <Paintbrush className="h-4 w-4" />{editing ? 'Done editing' : 'Edit look'}
+        </button>
+        <button type="button" onClick={() => { setPicked(null); setEditing(false); setPicking(p => !p) }} aria-pressed={picking}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold shadow-lg ${picking ? 'bg-[#f97316] text-white' : 'bg-[#111] text-white hover:bg-[#333]'}`}>
           <Crosshair className="h-4 w-4" />{picking ? 'Cancel' : 'Mark something'}
         </button>

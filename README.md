@@ -60,7 +60,7 @@ Run `npm run build` in `frontend/` to refresh the version the backend serves on 
 
 ## Ask for UI changes by clicking
 
-While the app runs on your own computer, two buttons float in the bottom-left corner of every page. That
+While the app runs on your own computer, three buttons float in the bottom-left corner of every page. That
 works both in the built app at http://localhost:8000 and in the live-reload version at http://localhost:5173
 (`cd frontend && npm run dev`, or the **frontend-live** preview in the Claude app), in any browser:
 
@@ -76,6 +76,23 @@ works both in the built app at http://localhost:8000 and in the live-reload vers
      (as in the Claude app's browser pane), the text is shown so you can copy it by hand.
 
    You don't have to pick a quick choice or write anything: an empty note means "I don't like it, please improve it".
+
+### Change it yourself: Edit look
+
+**Edit look** opens a panel on the right (at the bottom on a phone). Click any part of the page to select it, then:
+
+- **Drag it** to another place: a blue line shows where it will land. **Earlier** / **Later** swap it with its
+  neighbours, **Parent** selects the box around it, **Hide** removes it.
+- Change its **colours** (theme colours as swatches, or any colour), **text** size, weight and alignment,
+  **space** inside, above, below and between items, and its **corners**, **width** and **shadow**.
+- The **Theme colours** tab changes a colour everywhere it's used (brand colour, backgrounds, text ...), separately
+  for the light and dark theme (switch with the Light / Dark buttons there).
+- Hold **Alt** (Option on a Mac) to click the page normally while the panel is open. **Reset** undoes the selected
+  part, the arrow button at the bottom undoes everything.
+
+What you see is a preview: nothing changes the code until you press **Send to Claude** (or **Later**, then
+`/ui-notes`). Claude then writes exactly those changes into the code. The preview stays on screen until Claude
+has finished; the built app on port 8000 then reloads by itself to show the real version.
 
 **Notes** lists everything you've marked, with a delete button and **Copy open notes**. Notes are kept in
 `frontend/ui-notes.json` on your computer only (Git ignores it), through `backend/app/api/ui_notes.py`. The server
