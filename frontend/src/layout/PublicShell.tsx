@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import DemoButton from '../components/DemoButton'
 import Footer from '../components/Footer'
 import { LogoMark } from '../components/Logo'
-import ThemeSwitch from '../components/ThemeSwitch'
+import SoundToggle from '../components/SoundToggle'
 import { APP_PATH } from '../lib/areas'
 import { useApp } from '../state/appContext'
 
@@ -26,7 +26,7 @@ export default function PublicShell({ page, fullBleed = false }: { page: ReactNo
                   <span className="max-md:hidden"><DemoButton className="btn small" /></span>
                   <a href="#/signup" className="btn primary small">Create account</a>
                 </>}
-            <span className="max-sm:hidden"><ThemeSwitch /></span>
+            <span className="max-sm:hidden"><SoundToggle /></span>
           </nav>
         </div>
       </header>

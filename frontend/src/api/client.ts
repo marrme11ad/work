@@ -1,6 +1,10 @@
 // HTTP client for the backend API. Errors become ApiError; a 401 signs the user out.
 
 import { isPreviewing } from '../lib/importPreview'
+import { play } from '../utils/sound'
+
+// Finished actions that deserve a little chime (utils/sound.ts). Failed changes always get the error tone.
+const CHIME = /^\/(purchase-orders\/|signals\/\d+\/apply|users\/invite|billing\/(subscribe|resume)|alerts\/test|import\/(undo|sample))/
 
 export class ApiError extends Error {
   status: number
@@ -23,7 +27,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...(isPreviewing() && !path.startsWith('/import') ? { 'X-Import-Preview': '1' } : {}),
     },
   })
+  const changes = !!init?.method && init.method !== 'GET'
   if (!res.ok) {
+    if (changes && res.status !== 401) play('error')
     const body = await res.json().catch(() => ({}))
     const detail = body.detail
     if (res.status === 401 && path !== '/auth/me') window.dispatchEvent(new Event('scm:signed-out'))
@@ -33,6 +39,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const msg = Array.isArray(detail) ? detail.map((d: { msg: string }) => d.msg).join('; ') : detail
     throw new ApiError(res.status, msg ?? `Request failed (${res.status})`)
   }
+  if (changes && CHIME.test(path)) play('success')
   return res.json()
 }
 

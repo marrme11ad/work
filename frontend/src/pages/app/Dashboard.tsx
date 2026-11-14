@@ -1,8 +1,8 @@
 // Dashboard: a strip of key figures, then "needs you today" next to the revenue chart, then stock status
 // across all item-locations and the most urgent alerts.
-import { AlertTriangle, ArrowRight, Boxes, CircleCheck, ClipboardList, Clock, PackageX, Radar, ShoppingCart, TrendingDown, TrendingUp, Truck, Wallet, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Boxes, FileUp, MessageCircleQuestion, CircleCheck, ClipboardList, Clock, PackageX, Radar, ShoppingCart, TrendingDown, TrendingUp, Truck, Wallet, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Rec, SignalsOverview, Status } from '../../api/types'
 import { SeverityBadge, StatusBadge } from '../../components/Badges'
 import { ChartFrame } from '../../components/ChartFrame'
@@ -14,6 +14,7 @@ import { useApi } from '../../hooks/useApi'
 import { tone as toneVar } from '../../lib/utils'
 import { useThemeColors } from '../../hooks/useThemeColors'
 import { useApp } from '../../state/appContext'
+import { can } from '../../state/permissions'
 import { compactMoney, money, pct, shortDate } from '../../utils/format'
 import { KIND_LABEL, STATUS, STATUS_LIST } from '../../utils/labels'
 import { DASH } from '../../utils/symbols'
@@ -54,7 +55,7 @@ function Kpi({ icon: Icon, tone, label, value, format, hint, href }:
       <div className="hint">{hint}</div>
     </>
   )
-  return href ? <a className="card kpi link-card" href={href}>{body}</a> : <div className="card kpi">{body}</div>
+  return href ? <a className="card kpi link-card" href={href} style={toneVar(tone)}>{body}</a> : <div className="card kpi" style={toneVar(tone)}>{body}</div>
 }
 
 /** One line of the "needs you today" list. */
@@ -73,8 +74,13 @@ function Action({ icon: Icon, tone, href, title, detail }: { icon: LucideIcon; t
   )
 }
 
+function greeting() {
+  const h = new Date().getHours()
+  return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
 export default function Dashboard() {
-  const { go } = useApp()
+  const { go, user } = useApp()
   const { data, error } = useApi<Dash>('/dashboard')
   const { data: sig } = useApi<SignalsOverview>('/signals?status=open')
   const c = useThemeColors()
@@ -90,30 +96,39 @@ export default function Dashboard() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head hello">
         <div>
-          <h1>Dashboard</h1>
-          <p className="sub">Stock health across all your locations, as of {shortDate(data.as_of)}</p>
+          <p className="eyebrow !mb-2">Dashboard &middot; data as of {shortDate(data.as_of)}</p>
+          <h1>{greeting()}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
+          <p className="sub">
+            {actionCount
+              ? <>You have <b className="text-foreground">{actionCount} thing{actionCount === 1 ? '' : 's'}</b> to look at today. Here&rsquo;s your stock health across every location.</>
+              : <>Nothing urgent today. Here&rsquo;s your stock health across every location.</>}
+          </p>
         </div>
-        {k.suggested_order_value > 0 && (
-          <button className="btn primary" onClick={() => go('orders')}>
-            <ShoppingCart aria-hidden="true" />Review {compactMoney(k.suggested_order_value)} of suggested orders
-          </button>
-        )}
+        <div className="toolbar !mb-0">
+          {k.suggested_order_value > 0 && (
+            <button className="btn primary" onClick={() => go('orders')}>
+              <ShoppingCart aria-hidden="true" />Review {compactMoney(k.suggested_order_value)} of orders
+            </button>
+          )}
+          <button className="btn" onClick={() => go('assistant')}><MessageCircleQuestion aria-hidden="true" />Ask a question</button>
+          {user && !user.is_demo && can(user, 'importData') && <button className="btn" onClick={() => go('settings/import')}><FileUp aria-hidden="true" />Import data</button>}
+        </div>
       </div>
 
       {/* On wide screens the key figures and the two cards below share one five-column grid, so their edges line up */}
       <div className="grid kpis xl:grid-cols-5">
-        <Kpi icon={growth >= 0 ? TrendingUp : TrendingDown} tone="var(--accent-2)" label="Revenue forecast, next 30 days"
+        <Kpi icon={growth >= 0 ? TrendingUp : TrendingDown} tone="var(--pink)" label="Revenue forecast, next 30 days"
              value={k.revenue_next_30} format={compactMoney}
              hint={<span className={growth >= 0 ? 'text-[var(--good-text)] font-semibold' : 'text-critical font-semibold'}>{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% <span className="font-normal text-muted-foreground">vs last 30 days</span></span>} />
         <Kpi icon={AlertTriangle} tone="var(--critical)" label="Items needing action" value={k.stockouts + k.at_risk} href="#/inventory"
              hint={<>{k.stockouts} out of stock &middot; {k.at_risk} at risk</>} />
-        <Kpi icon={Wallet} tone="#6366f1" label="Inventory value (at cost)" value={k.inventory_value} format={compactMoney}
+        <Kpi icon={Wallet} tone="var(--accent)" label="Inventory value (at cost)" value={k.inventory_value} format={compactMoney}
              hint={<>{k.overstock} overstocked item-locations</>} />
         <Kpi icon={ClipboardList} tone="var(--accent-3)" label="Open purchase orders" value={k.open_pos} href="#/orders"
              hint={<>{compactMoney(k.open_po_value)} &middot; {k.overdue_pos} overdue</>} />
-        <Kpi icon={Truck} tone="var(--good)" label="Supplier on-time rate" value={(k.supplier_on_time ?? 0) * 100} href="#/suppliers"
+        <Kpi icon={Truck} tone="var(--lime)" label="Supplier on-time rate" value={(k.supplier_on_time ?? 0) * 100} href="#/suppliers"
              format={n => (k.supplier_on_time == null ? pct(null) : `${Math.round(n)}%`)} hint="Average across all suppliers" />
       </div>
 
@@ -194,23 +209,38 @@ export default function Dashboard() {
           </div>
           <a href="#/inventory" className="btn small">Open inventory<ArrowRight aria-hidden="true" /></a>
         </CardHeader>
-        <div className="mb-4 flex h-3 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-          {STATUS_LIST.map(s => {
-            const n = data.status_counts[s] ?? 0
-            return n > 0 && <span key={s} className="h-full border-r-2 border-[var(--surface)] last:border-r-0 transition-[width] duration-700"
-                                  style={{ width: `${(n / Math.max(1, totalItems)) * 100}%`, background: STATUS[s].color }} />
-          })}
+        <div className="status-split">
+          <div className="status-donut" role="img"
+               aria-label={`Stock status: ${STATUS_LIST.map(s => `${data.status_counts[s] ?? 0} ${STATUS[s].label.toLowerCase()}`).join(', ')}`}>
+            <ResponsiveContainer width="100%" height={200}>
+              <PieChart>
+                <Pie data={STATUS_LIST.map(s => ({ name: STATUS[s].label, value: data.status_counts[s] ?? 0, color: STATUS[s].color }))}
+                     dataKey="value" innerRadius={62} outerRadius={92} paddingAngle={2} cornerRadius={6} stroke="none" startAngle={90} endAngle={-270}>
+                  {STATUS_LIST.map(s => <Cell key={s} fill={STATUS[s].color} />)}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="status-donut-center" aria-hidden="true">
+              <b>{totalItems ? Math.round(((data.status_counts.ok ?? 0) / totalItems) * 100) : 0}%</b>
+              <span>healthy</span>
+            </div>
+          </div>
+          <ul className="status-legend">
+            {STATUS_LIST.map(s => {
+              const n = data.status_counts[s] ?? 0
+              return (
+                <li key={s}>
+                  <a href="#/inventory">
+                    <i style={{ background: STATUS[s].color }} />
+                    <span className="label">{STATUS[s].label}</span>
+                    <span className="bar"><span style={{ width: `${(n / Math.max(1, totalItems)) * 100}%`, background: STATUS[s].color }} /></span>
+                    <b className="mono">{n}</b>
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
         </div>
-        <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-6">
-          {STATUS_LIST.map(s => (
-            <li key={s} className="m-0">
-              <a href="#/inventory" className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-foreground no-underline transition-colors hover:bg-muted">
-                <StatusBadge status={s} />
-                <b className="tabular-nums">{data.status_counts[s] ?? 0}</b>
-              </a>
-            </li>
-          ))}
-        </ul>
       </Card>
 
       {sig && important.length > 3 && (

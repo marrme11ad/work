@@ -1,158 +1,365 @@
-// Public landing page. Describes only what the product actually does: no testimonials, no unverified numbers.
-// The product preview is drawn with plain elements and labelled as sample data.
-import { ArrowRight, Boxes, ClipboardList, Factory, FileSpreadsheet, MessageCircleQuestion, Radar, ShieldCheck, TrendingUp, type LucideIcon } from 'lucide-react'
+// Public landing page. Describes only what the product actually does: no testimonials, no customer logos,
+// no unverified numbers. Every picture of the product is drawn in code and labelled as sample data.
+//
+// Order: hero with a clickable product preview → the data sources it watches → how it works (a clickable
+// pipeline diagram) → what it does (feature cards, each with its own small chart) → a reorder-point calculator
+// that explains the maths → questions → call to action.
+import {
+  ArrowRight, Boxes, ChevronDown, ClipboardList, CloudLightning, Factory, FileSpreadsheet, Fuel, Globe2,
+  MessageCircleQuestion, Newspaper, PartyPopper, Radar, ShieldCheck, Sparkles, TrendingUp, Euro, type LucideIcon,
+} from 'lucide-react'
+import { useState } from 'react'
 import DemoButton from '../../components/DemoButton'
-import { tone } from '../../lib/utils'
 import { useApp } from '../../state/appContext'
+import { SCORE_WEIGHTS } from './home/scoreWeights'
+import { CoverBars, ForecastChart, ScoreDonut, SignalTimeline, Spark } from './home/Visuals'
 
-const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: TrendingUp, title: 'Demand forecasts', body: 'A Holt-Winters statistical model with weekly seasonality, tuned per product. Each forecast shows its measured error on recent data, compared with a simple baseline, so you can see how much to trust it.' },
-  { icon: Boxes, title: 'Reorder alerts', body: 'Safety stock, reorder points and days of cover for every product at every location, plus a daily email digest of what needs action.' },
-  { icon: Factory, title: 'Supplier scorecards', body: 'On-time rate, fill rate, defects, real versus quoted lead times, and cost, all calculated from your purchase-order history.' },
-  { icon: ClipboardList, title: 'Suggested purchase orders', body: 'Recommendations are grouped by supplier and destination. Review them, create drafts, place them and receive them.' },
-  { icon: Radar, title: 'Market & location signals', body: 'Hourly checks of news, severe weather, public holidays, exchange rates and fuel prices for your locations and supplier countries. Spikes come with a suggested change to forecasts or lead times that you can apply or dismiss.' },
-  { icon: MessageCircleQuestion, title: 'Plain-language questions', body: 'Ask things like "what runs out next week?" A rule-based assistant answers from your live data.' },
-  { icon: ShieldCheck, title: 'Your data stays yours', body: 'Import from CSV or Excel. Export or delete it at any time. Each organization\'s data is stored separately.' },
+/* ------------------------------------------------------------------ hero preview */
+
+const PREVIEW_TABS = [
+  { id: 'forecast', label: 'Forecast', icon: TrendingUp },
+  { id: 'reorder', label: 'Reorder', icon: Boxes },
+  { id: 'suppliers', label: 'Suppliers', icon: Factory },
+] as const
+type PreviewTab = (typeof PREVIEW_TABS)[number]['id']
+
+const SAMPLE_ITEMS = [
+  { name: 'Oat milk 1L', days: 0 },
+  { name: 'Espresso beans 1kg', days: 6 },
+  { name: 'Paper cups 12oz', days: 12 },
+  { name: 'Cocoa powder 500g', days: 23 },
+  { name: 'Cane sugar sticks', days: 34 },
+]
+const SAMPLE_SUPPLIERS = [
+  { name: 'Northwind Roasters', score: 91 },
+  { name: 'Alpine Dairy Co.', score: 84 },
+  { name: 'Harbor Packaging', score: 72 },
+  { name: 'Sunrise Imports', score: 58 },
 ]
 
-const STEPS = [
-  { icon: FileSpreadsheet, title: 'Bring your data', body: 'Upload sales, stock, products and suppliers as CSV files or one Excel workbook. Every row is checked before anything changes.' },
-  { icon: TrendingUp, title: 'See what is coming', body: 'Forecasts, reorder points and days of cover are worked out for every product at every location.' },
-  { icon: ClipboardList, title: 'Order with confidence', body: 'Turn suggestions into purchase orders for the supplier with the best delivery record, then receive them into stock.' },
-]
-
-/** A small, static picture of the dashboard. Every number in it is made up and it says so. */
 function ProductPreview() {
-  const bars = [38, 44, 41, 52, 49, 58, 55, 63, 60, 68, 66, 74]
+  const [tab, setTab] = useState<PreviewTab>('forecast')
   return (
-    <div aria-hidden="true" className="relative mx-auto w-full max-w-[560px] [perspective:1600px]">
-      <div className="rounded-[20px] border border-white/15 bg-card/90 p-4 shadow-float backdrop-blur-xl transition-transform duration-700 lg:[transform:rotateY(-8deg)_rotateX(4deg)] lg:hover:[transform:none]">
-        <div className="mb-3 flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" /><span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" /><span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-          <span className="ml-auto rounded-md bg-muted px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">Sample data</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2.5">
-          {[['Needs action', '12', 'var(--critical)'], ['Open POs', '8', 'var(--accent-3)'], ['On-time', '94%', 'var(--good)']].map(([l, v, t]) => (
-            <div key={l} className="rounded-xl border border-border bg-background/60 p-3">
-              <div className="text-[10.5px] text-muted-foreground">{l}</div>
-              <div className="mt-1 text-xl font-bold tracking-tight" style={{ color: t }}>{v}</div>
-            </div>
+    <div className="preview-window">
+      <div className="preview-bar">
+        <span className="dots" aria-hidden="true"><i /><i /><i /></span>
+        <div className="preview-tabs" role="tablist" aria-label="Product preview">
+          {PREVIEW_TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} role="tab" type="button" aria-selected={tab === id} aria-controls={`preview-${id}`} id={`preview-tab-${id}`}
+                    className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+              <Icon aria-hidden="true" />{label}
+            </button>
           ))}
         </div>
-        <div className="mt-2.5 rounded-xl border border-border bg-background/60 p-3">
-          <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground"><span>Weekly revenue</span><span className="text-[var(--good-text)]">forecast &rarr;</span></div>
-          <div className="flex h-24 items-end gap-1.5">
-            {bars.map((h, i) => (
-              <span key={i} className="flex-1 rounded-t-[4px]"
-                    style={{ height: `${h + 20}%`, background: i >= 9 ? 'color-mix(in srgb, var(--series-2) 70%, transparent)' : 'linear-gradient(var(--accent-2), var(--accent))', opacity: i >= 9 ? 0.85 : 1 }} />
-            ))}
+        <span className="sample-tag">Sample data</span>
+      </div>
+
+      <div className="preview-body" role="tabpanel" id={`preview-${tab}`} aria-labelledby={`preview-tab-${tab}`} key={tab}>
+        {tab === 'forecast' && <>
+          <div className="preview-kpis">
+            <div><span>Next 30 days</span><b>2,418 units</b><Spark values={[30, 34, 31, 38, 36, 42, 40, 47]} color="var(--accent)" /></div>
+            <div><span>Error vs baseline</span><b className="text-[var(--good-text)]">−31%</b><Spark values={[20, 18, 19, 15, 14, 12, 13, 11]} color="var(--lime)" /></div>
+            <div><span>Weekly rhythm</span><b>Fri peak</b><Spark values={[8, 9, 10, 12, 18, 14, 7, 8]} color="var(--pink)" /></div>
           </div>
+          <div className="preview-chart">
+            <div className="preview-chart-head"><b>Espresso beans 1kg</b><span>daily units</span></div>
+            <ForecastChart height={170} />
+          </div>
+        </>}
+        {tab === 'reorder' && <>
+          <div className="preview-chart-head"><b>Days of cover</b><span>dashed line = reorder point</span></div>
+          <CoverBars items={SAMPLE_ITEMS} />
+          <div className="preview-callout">
+            <ClipboardList aria-hidden="true" />
+            <span><b>3 purchase orders suggested</b> · grouped by supplier and warehouse</span>
+          </div>
+        </>}
+        {tab === 'suppliers' && (
+          <div className="flex items-center gap-5 max-sm:flex-col">
+            <ScoreDonut score={91} size={150} />
+            <ul className="supplier-rank">
+              {SAMPLE_SUPPLIERS.map((s, i) => (
+                <li key={s.name}>
+                  <span className="rank mono">{i + 1}</span>
+                  <span className="name">{s.name}</span>
+                  <span className="bar"><span style={{ width: `${s.score}%` }} /></span>
+                  <b className="mono">{s.score}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ how it works */
+
+const STEPS: { icon: LucideIcon; title: string; short: string; body: string; color: string }[] = [
+  { icon: FileSpreadsheet, title: 'Bring your data', short: 'CSV or Excel', color: 'var(--accent)',
+    body: 'Upload sales, stock, products and suppliers, with any file names and any column layout. The app works out what each file holds, you fix any wrong guesses, and a demo shows exactly what would change. Nothing changes until you accept.' },
+  { icon: TrendingUp, title: 'Forecast demand', short: 'Per product', color: 'var(--pink)',
+    body: 'A Holt-Winters model with weekly seasonality is tuned for each product on the last 28 days and compared with a simple baseline, so every forecast shows how much to trust it.' },
+  { icon: Boxes, title: 'Find what runs out', short: 'Every location', color: 'var(--orange)',
+    body: 'Safety stock, reorder point, days of cover and projected stockout date are worked out for every product at every location, using each supplier\'s measured lead time.' },
+  { icon: ClipboardList, title: 'Order with confidence', short: 'Best supplier', color: 'var(--lime)',
+    body: 'Suggestions are grouped into purchase orders by supplier and destination. Create drafts, place them, and receive them into stock, with role checks for buyers and warehouse staff.' },
+]
+
+function HowItWorks() {
+  const [active, setActive] = useState(0)
+  const step = STEPS[active]
+  const Icon = step.icon
+  return (
+    <div className="pipeline">
+      <ol className="pipeline-steps">
+        {STEPS.map((s, i) => {
+          const StepIcon = s.icon
+          return (
+            <li key={s.title}>
+              <button type="button" className={i === active ? 'active' : ''} aria-pressed={i === active} onClick={() => setActive(i)}
+                      style={{ ['--step' as string]: s.color }}>
+                <span className="num mono">0{i + 1}</span>
+                <span className="icon"><StepIcon aria-hidden="true" /></span>
+                <span className="title">{s.title}</span>
+                <span className="short">{s.short}</span>
+              </button>
+              {i < STEPS.length - 1 && <span className="pipeline-arrow" aria-hidden="true"><ArrowRight /></span>}
+            </li>
+          )
+        })}
+      </ol>
+      <div className="pipeline-detail" key={active} style={{ ['--step' as string]: step.color }} aria-live="polite">
+        <span className="icon"><Icon aria-hidden="true" /></span>
+        <div>
+          <h3>{step.title}</h3>
+          <p>{step.body}</p>
         </div>
-        <div className="mt-2.5 space-y-1.5">
-          {[['Oat milk 1L', 'Stockout', 'var(--critical)'], ['Espresso beans 1kg', 'Reorder', 'var(--serious)'], ['Paper cups 12oz', 'Healthy', 'var(--good)']].map(([n, s, t]) => (
-            <div key={n} className="flex items-center justify-between rounded-lg bg-background/60 px-3 py-2 text-[12px]">
-              <span className="font-medium">{n}</span>
-              <span className="badge" style={tone(t)}><span className="dot" />{s}</span>
-            </div>
-          ))}
+        <div className="pipeline-nav">
+          <button type="button" className="btn small" disabled={active === 0} onClick={() => setActive(a => a - 1)}>Back</button>
+          <button type="button" className="btn small primary" disabled={active === STEPS.length - 1} onClick={() => setActive(a => a + 1)}>Next step<ArrowRight aria-hidden="true" /></button>
         </div>
       </div>
     </div>
   )
 }
 
+/* ------------------------------------------------------------------ reorder-point calculator */
+
+const Z95 = 1.65 // the same ~95% service level the app uses
+
+function ReorderCalculator() {
+  const [daily, setDaily] = useState(40)
+  const [lead, setLead] = useState(10)
+  const [swing, setSwing] = useState(25)
+  const [onHand, setOnHand] = useState(900)
+  const sigma = daily * (swing / 100)
+  const leadDemand = daily * lead
+  const safety = Math.round(Z95 * sigma * Math.sqrt(lead))
+  const rop = Math.round(leadDemand + safety)
+  const cover = Math.floor(onHand / daily)
+  const orderIn = Math.max(0, Math.floor((onHand - rop) / daily))
+  const max = Math.max(rop, onHand) * 1.15
+  const status = onHand <= safety ? ['Critical', 'var(--critical)'] : onHand <= rop ? ['Reorder now', 'var(--orange)'] : ['Healthy', 'var(--lime)']
+
+  const slider = (id: string, label: string, value: number, set: (n: number) => void, min: number, maxV: number, step: number, unit: string) => (
+    <div className="calc-field">
+      <label htmlFor={id}><span>{label}</span><b className="mono">{value.toLocaleString()} {unit}</b></label>
+      <input id={id} type="range" min={min} max={maxV} step={step} value={value} onChange={e => set(Number(e.target.value))}
+             style={{ ['--fill' as string]: `${((value - min) / (maxV - min)) * 100}%` }} />
+    </div>
+  )
+
+  return (
+    <div className="calc">
+      <div className="calc-inputs">
+        {slider('calc-daily', 'Average daily sales', daily, setDaily, 5, 150, 1, 'units')}
+        {slider('calc-lead', 'Supplier lead time', lead, setLead, 1, 45, 1, 'days')}
+        {slider('calc-swing', 'How much sales vary day to day', swing, setSwing, 0, 80, 5, '%')}
+        {slider('calc-stock', 'Stock on hand', onHand, setOnHand, 0, 3000, 10, 'units')}
+      </div>
+      <div className="calc-result">
+        <div className="calc-headline">
+          <span className="badge" style={{ ['--tone' as string]: status[1] }}><span className="dot" />{status[0]}</span>
+          <p>Reorder when stock falls to <b className="mono">{rop.toLocaleString()}</b> units.
+            {onHand > rop ? <> At today&rsquo;s pace that&rsquo;s in about <b className="mono">{orderIn}</b> {orderIn === 1 ? 'day' : 'days'}.</> : <> You&rsquo;re there already.</>}</p>
+        </div>
+        <div className="stock-meter" aria-hidden="true">
+          <span className="seg lead" style={{ width: `${(leadDemand / max) * 100}%` }}><i>Lead-time demand</i></span>
+          <span className="seg safety" style={{ width: `${(safety / max) * 100}%` }}><i>Safety</i></span>
+          <span className="marker" style={{ left: `${Math.min(100, (onHand / max) * 100)}%` }}><i>On hand</i></span>
+        </div>
+        <dl className="calc-math">
+          <div><dt>Lead-time demand</dt><dd className="mono">{daily} × {lead} = {leadDemand.toLocaleString()}</dd></div>
+          <div><dt>Safety stock</dt><dd className="mono">1.65 × {sigma.toFixed(1)} × √{lead} = {safety.toLocaleString()}</dd></div>
+          <div><dt>Days of cover</dt><dd className="mono">{cover} days</dd></div>
+        </dl>
+        <p className="hint !m-0">The app does this for every product at every location, with demand from the forecast and lead times measured from your own purchase orders.</p>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ page */
+
+const SOURCES: { icon: LucideIcon; label: string }[] = [
+  { icon: Newspaper, label: 'News coverage (GDELT)' },
+  { icon: CloudLightning, label: 'Severe weather (NWS, Open-Meteo)' },
+  { icon: PartyPopper, label: 'Public holidays & factory closures' },
+  { icon: Euro, label: 'Exchange rates (ECB)' },
+  { icon: Fuel, label: 'Fuel prices (FRED)' },
+  { icon: Globe2, label: 'Every location & supplier country' },
+]
+
+const FAQ = [
+  ['Do I need clean, perfectly formatted spreadsheets?', 'No. Any .csv or .xlsx works, with any file names: title rows, semicolon or tab separators, currency symbols and common date formats are all handled. You check the matching before anything is imported, and the latest import can be undone for 14 days.'],
+  ['How accurate are the forecasts?', 'Each product\'s forecast is tested on its last 28 days and compared with a simple seasonal baseline. The app shows you that error, so you can see where to trust the forecast and where to use your own judgement.'],
+  ['Does the app place orders with my suppliers?', 'No. It suggests purchase orders and keeps track of them. A buyer or admin reviews, places and receives each order, and nothing is sent to suppliers automatically.'],
+  ['What do signals change?', 'Nothing on their own. A signal such as a storm warning comes with a suggested change to demand or lead time. It only affects forecasts and reorder points once a buyer or admin applies it.'],
+  ['Can I try it without my own data?', 'Yes. The demo opens a private sample company that is deleted after 24 hours, and every new account also starts with sample data.'],
+]
+
+// The site routes by the address's #fragment, so in-page jumps scroll instead of changing the address
+const showHow = () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
 export default function Home() {
   const { site, user, go } = useApp()
-  return (
-    <div className="marketing">
-      {/* Hero: drifting teal gradient mesh behind the headline */}
-      <section className="relative overflow-hidden border-b border-border">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-1/3 -left-1/4 h-[720px] w-[720px] rounded-full opacity-60 blur-3xl animate-[drift_18s_ease-in-out_infinite] dark:opacity-40"
-               style={{ background: 'radial-gradient(circle, #2dd4bf 0%, transparent 65%)' }} />
-          <div className="absolute -top-1/4 right-[-15%] h-[640px] w-[640px] rounded-full opacity-50 blur-3xl animate-[drift_22s_ease-in-out_infinite_reverse] dark:opacity-30"
-               style={{ background: 'radial-gradient(circle, #22d3ee 0%, transparent 65%)' }} />
-          <div className="absolute bottom-[-40%] left-1/3 h-[560px] w-[560px] rounded-full opacity-40 blur-3xl animate-[drift_26s_ease-in-out_infinite] dark:opacity-25"
-               style={{ background: 'radial-gradient(circle, #34d399 0%, transparent 65%)' }} />
-          <div className="absolute inset-0 opacity-[0.35] dark:opacity-[0.15]"
-               style={{ backgroundImage: 'linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px)', backgroundSize: '48px 48px', maskImage: 'radial-gradient(ellipse at 30% 30%, black 20%, transparent 70%)', WebkitMaskImage: 'radial-gradient(ellipse at 30% 30%, black 20%, transparent 70%)' }} />
-        </div>
+  const primary = user
+    ? <button className="btn vivid large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
+    : <button className="btn vivid large" onClick={() => go('signup')}>Start free with sample data<ArrowRight aria-hidden="true" /></button>
 
-        <div className="relative mx-auto grid max-w-[1200px] items-center gap-12 px-6 pt-16 pb-20 max-md:px-4 max-md:pt-10 max-md:pb-14 lg:grid-cols-[1.1fr_1fr]">
-          <div>
-            <a href="#/pricing" className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3 py-1 text-[12.5px] font-medium text-subtle no-underline shadow-sm backdrop-blur hover:text-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand" />Supply chain planning for retail and distribution<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-            </a>
-            <h1 className="!text-[clamp(2.4rem,5.5vw,4.25rem)] !leading-[1.04] !tracking-[-0.045em] font-extrabold">
-              Know what to reorder,{' '}
-              <span className="bg-gradient-to-r from-[#0d9488] via-[#14b8a6] to-[#06b6d4] bg-clip-text text-transparent dark:from-[#2dd4bf] dark:via-[#5eead4] dark:to-[#22d3ee]">from whom, and when</span>
+  return (
+    <div className="marketing home">
+      {/* Hero */}
+      <section className="hero">
+        <div className="hero-mesh" aria-hidden="true"><i /><i /><i /><i /></div>
+        <div className="hero-grid">
+          <div className="hero-copy">
+            <button type="button" className="eyebrow-pill" onClick={showHow}>
+              <Sparkles aria-hidden="true" />Supply chain planning for retail &amp; distribution<ArrowRight aria-hidden="true" />
+            </button>
+            <h1 className="display">
+              Reorder the right stock, <em>before</em> <span className="grad-text">it runs out.</span>
             </h1>
-            <p className="lead !text-[18px] !mt-6 max-md:!text-[16px]">
-              {site.product_name} forecasts demand from your sales history, flags items that are about to run out and suggests
-              purchase orders, using your suppliers' real delivery records.
+            <p className="hero-lead">
+              {site.product_name} reads your sales history, forecasts demand for every product and location,
+              warns you about what&rsquo;s about to run out, and drafts the purchase orders, picking suppliers by their real delivery record.
             </p>
-            <div className="toolbar !mb-4 !mt-8">
-              {user
-                ? <button className="btn primary large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
-                : <><button className="btn primary large" onClick={() => go('signup')}>Create an account<ArrowRight aria-hidden="true" /></button><DemoButton /></>}
-              <button className="btn large ghost" onClick={() => go('pricing')}>See pricing</button>
+            <div className="hero-ctas">
+              {primary}
+              {!user && <DemoButton className="btn large" />}
+              <button type="button" className="btn large ghost" onClick={showHow}>See how it works</button>
             </div>
-            <p className="muted small max-w-[560px]">
-              {site.demo_enabled && 'Try the demo without signing up: you get a private sample company that is deleted after 24 hours. '}
-              New accounts also start with sample data, so you can explore before importing your own.
-            </p>
+            <ul className="hero-facts">
+              <li><b className="mono">0</b> setup fees</li>
+              <li><b className="mono">CSV · XLSX</b> any layout</li>
+              <li><b className="mono">14 days</b> to undo an import</li>
+            </ul>
           </div>
           <ProductPreview />
         </div>
       </section>
 
-      {/* Features */}
-      <section className="mx-auto max-w-[1200px] px-6 py-20 max-md:px-4 max-md:py-14" aria-labelledby="features-title">
-        <div className="mb-10 max-w-[640px]">
-          <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-brand">What it does</p>
-          <h2 id="features-title" className="!m-0 !text-[clamp(1.75rem,3.5vw,2.5rem)] !font-bold !leading-tight !tracking-[-0.035em]">Everything a buyer needs, from one place</h2>
+      {/* What it watches */}
+      <section className="sources" aria-label="Public data the app checks every hour">
+        <p>Checked every hour for your locations and supplier countries</p>
+        <ul>{SOURCES.map(({ icon: Icon, label }) => <li key={label}><Icon aria-hidden="true" />{label}</li>)}</ul>
+      </section>
+
+      {/* How it works */}
+      <section id="how" className="section" aria-labelledby="how-title">
+        <div className="section-head">
+          <p className="eyebrow">How it works</p>
+          <h2 id="how-title" className="display-2">From a spreadsheet to a purchase order <em>in four steps</em></h2>
+          <p className="section-lead">Click a step to see what happens at each stage.</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, body }, i) => (
-            <div key={title} className={`card group transition-all duration-300 hover:-translate-y-1 hover:shadow-card ${i === 0 ? 'md:col-span-2' : ''} ${i === FEATURES.length - 1 ? 'lg:col-span-2' : ''}`}>
-              <div className="kpi-icon transition-transform duration-300 group-hover:scale-110"><Icon aria-hidden="true" /></div>
-              <h3 className="!mt-0 !mb-2 !text-[16px] !font-semibold !tracking-tight">{title}</h3>
-              <p className="!m-0 !text-[14px] leading-relaxed text-subtle">{body}</p>
+        <HowItWorks />
+      </section>
+
+      {/* Features */}
+      <section className="section" aria-labelledby="features-title">
+        <div className="section-head">
+          <p className="eyebrow">What it does</p>
+          <h2 id="features-title" className="display-2">Everything a buyer needs, <em>in one place</em></h2>
+        </div>
+        <div className="bento">
+          <article className="bento-card span-2 tone-violet">
+            <header><span className="chip-icon"><TrendingUp aria-hidden="true" /></span><h3>Forecasts you can check</h3></header>
+            <p>Holt-Winters with damped trend and weekly seasonality, tuned per product. Every forecast comes with an 80% range and its measured error against a simple baseline.</p>
+            <div className="bento-visual"><ForecastChart height={150} /></div>
+          </article>
+          <article className="bento-card tone-orange">
+            <header><span className="chip-icon"><Boxes aria-hidden="true" /></span><h3>Reorder alerts</h3></header>
+            <p>Days of cover, reorder points and projected stockouts for every item at every location, plus a daily email digest.</p>
+            <div className="bento-visual"><CoverBars items={SAMPLE_ITEMS.slice(0, 4)} /></div>
+          </article>
+          <article className="bento-card tone-pink">
+            <header><span className="chip-icon"><Factory aria-hidden="true" /></span><h3>Supplier scorecards</h3></header>
+            <p>Calculated from your purchase-order history, with risk flags.</p>
+            <div className="bento-visual flex items-center gap-4">
+              <ScoreDonut score={84} size={120} />
+              <ul className="legend-list">
+                {SCORE_WEIGHTS.map(w => <li key={w.label}><i style={{ background: w.color }} />{w.label}<b className="mono">{w.weight}%</b></li>)}
+              </ul>
             </div>
+          </article>
+          <article className="bento-card span-2 tone-aqua">
+            <header><span className="chip-icon"><Radar aria-hidden="true" /></span><h3>Market &amp; location signals</h3></header>
+            <p>Spikes in news, severe weather, holidays, exchange rates and fuel prices come with a suggested change, like more demand before a storm or extra lead time before Lunar New Year. Nothing changes until a buyer applies it.</p>
+            <div className="bento-visual"><SignalTimeline /></div>
+          </article>
+          <article className="bento-card tone-lime">
+            <header><span className="chip-icon"><MessageCircleQuestion aria-hidden="true" /></span><h3>Ask in plain words</h3></header>
+            <div className="mini-chat">
+              <span className="q">What runs out next week?</span>
+              <span className="a"><b>4 items</b> at 2 locations. Espresso beans first, on Tuesday.</span>
+            </div>
+            <p className="!mt-3">A rule-based assistant answers from your live data.</p>
+          </article>
+          <article className="bento-card tone-sun">
+            <header><span className="chip-icon"><ShieldCheck aria-hidden="true" /></span><h3>Your data stays yours</h3></header>
+            <p>Each organization has its own separate database. Export or delete everything at any time.</p>
+            <ul className="tick-list"><li>Separate database per company</li><li>Export or delete any time</li><li>Roles for admins, buyers and warehouse staff</li></ul>
+          </article>
+        </div>
+      </section>
+
+      {/* Calculator */}
+      <section className="section" aria-labelledby="calc-title">
+        <div className="section-head">
+          <p className="eyebrow">Try the maths</p>
+          <h2 id="calc-title" className="display-2">When should you <em>reorder?</em></h2>
+          <p className="section-lead">Move the sliders. This is the same reorder-point calculation the app runs for every product, at a 95% service level.</p>
+        </div>
+        <ReorderCalculator />
+      </section>
+
+      {/* Questions */}
+      <section className="section narrow" aria-labelledby="faq-title">
+        <div className="section-head">
+          <p className="eyebrow">Questions</p>
+          <h2 id="faq-title" className="display-2">Good to know</h2>
+        </div>
+        <div className="faq">
+          {FAQ.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}<ChevronDown aria-hidden="true" /></summary>
+              <p>{a}</p>
+            </details>
           ))}
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="border-y border-border bg-card/50" aria-labelledby="how-title">
-        <div className="mx-auto max-w-[1200px] px-6 py-20 max-md:px-4 max-md:py-14">
-          <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-brand">How it works</p>
-          <h2 id="how-title" className="!mb-10 !text-[clamp(1.75rem,3.5vw,2.5rem)] !font-bold !leading-tight !tracking-[-0.035em]">From spreadsheet to purchase order</h2>
-          <ol className="!m-0 grid list-none gap-6 !p-0 md:grid-cols-3">
-            {STEPS.map(({ icon: Icon, title, body }, i) => (
-              <li key={title} className="relative !m-0">
-                <div className="mb-4 flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#2dd4bf] to-[#0e7490] text-white shadow-md"><Icon aria-hidden="true" className="h-5 w-5" /></span>
-                  <span className="text-[13px] font-semibold text-muted-foreground">Step {i + 1}</span>
-                </div>
-                <h3 className="!mt-0 !mb-1.5 !text-[17px] !tracking-tight">{title}</h3>
-                <p className="!m-0 text-subtle leading-relaxed">{body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* Closing call to action */}
-      <section className="mx-auto max-w-[1200px] px-6 py-20 max-md:px-4 max-md:py-14">
-        <div className="relative overflow-hidden rounded-3xl px-8 py-14 text-center text-white shadow-float max-md:px-5 max-md:py-10"
-             style={{ background: 'linear-gradient(120deg, #0f766e 0%, #0d9488 35%, #0891b2 75%, #4f46e5 120%)' }}>
-          <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/15 blur-3xl" />
-          <h2 className="!m-0 !text-[clamp(1.6rem,3.2vw,2.4rem)] !font-bold !tracking-[-0.03em] text-white">Stop guessing what to order</h2>
-          <p className="mx-auto !mt-3 !mb-8 max-w-[560px] text-[16px] text-white/85">Start with sample data, then import your own when you're ready.</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <button className="btn large !border-transparent !bg-white !text-[#0b3b37] hover:!bg-white/90" onClick={() => go(user ? 'dashboard' : 'signup')}>{user ? 'Open the app' : 'Create an account'}<ArrowRight aria-hidden="true" /></button>
-            <button className="btn large !border-white/40 !bg-white/10 !text-white hover:!bg-white/20" onClick={() => go('pricing')}>See pricing</button>
+      {/* Call to action */}
+      <section className="section">
+        <div className="cta-band">
+          <div className="cta-mesh" aria-hidden="true" />
+          <h2 className="display-2">Stop guessing. <em>Start planning.</em></h2>
+          <p>Start with sample data in a minute, then import your own when you&rsquo;re ready.</p>
+          <div className="hero-ctas justify-center">
+            <button className="btn large cta-white" onClick={() => go(user ? 'dashboard' : 'signup')}>{user ? 'Open the app' : 'Create an account'}<ArrowRight aria-hidden="true" /></button>
+            <button className="btn large cta-outline" onClick={() => go('pricing')}>See pricing</button>
           </div>
         </div>
       </section>
