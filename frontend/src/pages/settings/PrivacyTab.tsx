@@ -37,7 +37,7 @@ export default function PrivacyTab() {
             <Field id="del-pw" label="Enter your password to confirm" type="password" autoComplete="current-password"
                    value={password} onChange={e => setPassword(e.target.value)} />
             <div className="toolbar">
-              <button className="btn danger" disabled={!password}>Permanently delete my account</button>
+              <button type="submit" className="btn danger" disabled={!password}>Permanently delete my account</button>
               <button type="button" className="btn" onClick={() => setConfirming(false)}>Cancel</button>
             </div>
           </form>

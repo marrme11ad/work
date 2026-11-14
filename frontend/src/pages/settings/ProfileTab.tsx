@@ -35,7 +35,7 @@ export default function ProfileTab() {
       </label>
       <p className="hint">Account emails, such as invitations and password resets, are only sent when you or an admin ask for them. We don't send marketing emails.</p>
       <div className="toolbar">
-        <button className="btn primary">Save</button>
+        <button type="submit" className="btn primary">Save</button>
         <button type="button" className="btn" onClick={test}>Send me a test digest</button>
       </div>
       <StatusMessage msg={msg} />

@@ -66,7 +66,7 @@ export function Login() {
         <FormError error={error} />
         <Field id="email" label="Work email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
         <Field id="password" label="Password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
-        <button className="btn primary full" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
+        <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
       </form>
       <p><a href="#/forgot">Forgot your password?</a></p>
       <p>New here? <a href="#/signup">Create an account</a></p>
@@ -106,7 +106,7 @@ export function Signup() {
         <Field id="company" label="Company name" autoComplete="organization" value={f.company} onChange={set('company')} required />
         <Field id="name" label="Your name" autoComplete="name" value={f.name} onChange={set('name')} required />
         <Field id="email" label="Work email" type="email" autoComplete="email" value={f.email} onChange={set('email')} required />
-        <button className="btn primary full" disabled={busy}>{busy ? 'Sending...' : 'Email me a link'}</button>
+        <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Sending...' : 'Email me a link'}</button>
       </form>
       <p>Already have an account? <a href="#/login">Sign in</a></p>
     </AuthCard>
@@ -144,7 +144,7 @@ export function FinishSignup({ token }: { token: string }) {
           <Field id="email" label="Work email" type="email" autoComplete="username" value={info.email} readOnly />
           <Field id="password" label="Password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={password} onChange={e => setPassword(e.target.value)} required />
           <Agreements terms={terms} setTerms={setTerms} age={age} setAge={setAge} />
-          <button className="btn primary full" disabled={busy}>{busy ? 'Creating account...' : 'Create account'}</button>
+          <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Creating account...' : 'Create account'}</button>
         </form>
       )}
       {!info && (!token || error) && <p><a href="#/signup">Sign up again</a> to get a new link.</p>}
@@ -166,7 +166,7 @@ export function Forgot() {
         <form onSubmit={submit} noValidate>
           <FormError error={error} />
           <Field id="email" label="Work email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
-          <button className="btn primary full">Email me a reset link</button>
+          <button type="submit" className="btn primary full">Email me a reset link</button>
         </form>
       )}
       <p><a href="#/login">Back to sign in</a></p>
@@ -192,7 +192,7 @@ export function Reset({ token }: { token: string }) {
         <form onSubmit={submit} noValidate>
           <FormError error={error} />
           <Field id="password" label="New password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={password} onChange={e => setPassword(e.target.value)} required />
-          <button className="btn primary full">Save password</button>
+          <button type="submit" className="btn primary full">Save password</button>
         </form>
       )}
     </AuthCard>
@@ -237,7 +237,7 @@ export function AcceptInvite({ token }: { token: string }) {
           <Field id="name" label="Your name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} required />
           <Field id="password" label="Password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} value={password} onChange={e => setPassword(e.target.value)} required />
           <Agreements terms={terms} setTerms={setTerms} age={age} setAge={setAge} />
-          <button className="btn primary full">Join</button>
+          <button type="submit" className="btn primary full">Join</button>
         </form>
       )}
     </AuthCard>

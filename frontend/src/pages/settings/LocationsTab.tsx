@@ -22,7 +22,8 @@ interface SearchResult {
 }
 
 function PlaceEditor({ loc, onSaved, onCancel }: { loc: Location; onSaved: (d: LocationsData) => void; onCancel: () => void }) {
-  const [q, setQ] = useState(loc.city.replace(/\(.*?\)/g, '').trim())
+  // Start the search without notes in brackets: "Newark (DC 2)" -> "Newark". [^()] rather than .*? keeps the regex linear-time.
+  const [q, setQ] = useState(loc.city.replace(/\([^()]*\)/g, '').trim())
   const [results, setResults] = useState<SearchResult[] | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const [terms, setTerms] = useState(loc.place?.news_terms ?? '')
@@ -51,7 +52,7 @@ function PlaceEditor({ loc, onSaved, onCancel }: { loc: Location; onSaved: (d: L
           <label htmlFor={`q-${loc.id}`}>City or town</label>
           <input id={`q-${loc.id}`} value={q} onChange={e => setQ(e.target.value)} placeholder="e.g. Newark, NJ or Rotterdam" />
         </div>
-        <button className="btn" disabled={busy || q.trim().length < 2}>Search</button>
+        <button type="submit" className="btn" disabled={busy || q.trim().length < 2}>Search</button>
       </form>
       {results && (results.length
         ? <fieldset className="field">

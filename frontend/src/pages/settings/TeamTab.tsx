@@ -37,7 +37,7 @@ export default function TeamTab() {
               {(Object.keys(ROLE_LABEL) as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
           </div>
-          <button className="btn primary" disabled={!email}>Send invitation</button>
+          <button type="submit" className="btn primary" disabled={!email}>Send invitation</button>
         </div>
         <p className="hint">{ROLE_LABEL[role]}: {ROLE_HELP[role]}</p>
         <StatusMessage msg={msg} />
