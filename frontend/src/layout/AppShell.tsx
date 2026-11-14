@@ -6,7 +6,7 @@ import { api } from '../api/client'
 import type { User } from '../api/types'
 import Footer from '../components/Footer'
 import { LogoMark } from '../components/Logo'
-import ThemeSwitch from '../components/ThemeSwitch'
+import SoundToggle from '../components/SoundToggle'
 import { useApi } from '../hooks/useApi'
 import { useApp } from '../state/appContext'
 import { ROLE_LABEL } from '../state/permissions'
@@ -43,7 +43,8 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
     const Icon = n.icon
     const active = base === n.route || (base === '' && n.route === 'dashboard')
     return (
-      <a key={n.route} href={`#/${n.route}`} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={onClick}>
+      <a key={n.route} href={`#/${n.route}`} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={onClick}
+         style={{ ['--icon' as string]: n.color }}>
         <Icon aria-hidden="true" />{n.label}{count(n.route)}
       </a>
     )
@@ -66,12 +67,19 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           <LogoMark size={30} />
           <span className="min-w-0"><span className="brand block">{site.product_name}</span><span className="brand-sub block truncate">{user.org_name}</span></span>
         </a>
-        <nav className="nav" aria-label="Main">{NAV.map(n => link(n))}</nav>
+        <nav className="nav" aria-label="Main">
+          {[...new Set(NAV.map(n => n.group))].map(g => (
+            <div key={g} className="nav-group">
+              <div className="nav-label">{g}</div>
+              {NAV.filter(n => n.group === g).map(n => link(n))}
+            </div>
+          ))}
+        </nav>
         <div className="sidebar-foot">
           {asOf}
           {userChip}
           <div className="flex items-center justify-between gap-2 px-1.5">
-            <ThemeSwitch />
+            <SoundToggle withLabel />
             <button className="btn small ghost" onClick={signOut}><LogOut aria-hidden="true" />{signOutLabel}</button>
           </div>
         </div>
@@ -82,7 +90,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           <a href="#/dashboard" className="brand-row !p-0">
             <LogoMark size={26} /><span className="brand">{site.product_name}</span>
           </a>
-          <ThemeSwitch />
+          <SoundToggle />
         </header>
         {!!user.is_demo && <DemoBanner />}
         <ImportPreviewBanner />
@@ -116,7 +124,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
             {asOf}
             <div className="flex items-center justify-between gap-2">
               {userChip}
-              <ThemeSwitch />
+              <SoundToggle />
             </div>
             <div className="flex gap-2">
               <button className="btn flex-1" onClick={() => { sheet.current?.close(); void signOut() }}><LogOut aria-hidden="true" />{signOutLabel}</button>

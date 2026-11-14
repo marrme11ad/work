@@ -2,9 +2,11 @@
 // exactly what would change, then accept or reject. Nothing changes until Accept. Re-uploading adds and updates;
 // an import never deletes anything. The server does the work (backend/app/planning/import_*.py) in the background
 // for big files, so this page polls while it runs.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../../api/client'
+import FileDrop from '../../components/FileDrop'
 import StatusMessage from '../../components/StatusMessage'
+import { play } from '../../utils/sound'
 import { setPreviewing } from '../../lib/importPreview'
 import { useApp } from '../../state/appContext'
 import MatchStep from './import/MatchStep'
@@ -35,6 +37,16 @@ export default function DataImportTab() {
   const [editing, setEditing] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const status = data?.state?.status
+  // A chime when the files have been read or the import is ready to review; a low tone when it can't go ahead
+  const lastStatus = useRef(status)
+  useEffect(() => {
+    const was = lastStatus.current
+    lastStatus.current = status
+    if (was === status || was === undefined) return
+    if (status === 'review' || status === 'report') play('success')
+    else if (status === 'error') play('error')
+  }, [status])
+  useEffect(() => { if (done) play('success') }, [done])
 
   const load = useCallback(async () => {
     try { setData(await api.get<ImportResponse>('/import/current')) } catch (e) { setErr(e as ApiError) }
@@ -93,10 +105,8 @@ export default function DataImportTab() {
             {data.data_source === 'sample' && ' Your first real import replaces the sample company.'}
           </p>
           <div className="field">
-            <label htmlFor="import-files">Files (.csv or .xlsx)</label>
-            <input id="import-files" type="file" multiple accept=".csv,.xlsx" onChange={e => setFiles([...(e.target.files ?? [])])} />
+            <FileDrop files={files} onChange={setFiles} accept=".csv,.xlsx" label="Files (.csv or .xlsx)" />
           </div>
-          {files.length > 0 && <p className="hint">{files.map(f => f.name).join(', ')}</p>}
           <div className="toolbar">
             <button className="btn primary" disabled={!files.length || busy} onClick={upload}>{busy ? <>Uploading&hellip;</> : 'Upload and check the files'}</button>
             <button className="btn" onClick={sample}>Load sample data instead</button>
