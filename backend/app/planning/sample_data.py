@@ -167,7 +167,8 @@ def poisson(rng: random.Random, lam: float) -> int:
 def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | None = None) -> None:
     as_of = as_of or date.today()
     # Repeatable pseudo-random numbers are what we want for made-up sample data. Nothing secret is ever
-    # generated with them: tokens, salts and IDs use the `secrets` module (see accounts/).
+    # generated with them: tokens, salts and IDs use the `secrets` module (see accounts/). SonarQube asks of
+    # each draw from `rng` whether a predictable generator is safe there; it is, so those lines say NOSONAR.
     rng = random.Random(as_of.toordinal() if rng_seed is None else rng_seed)  # nosec B311
 
     # Start clean. Nothing of the previous data set stays behind: not its products and orders, and not
@@ -188,7 +189,7 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
     sup_profile = {}
     for sid, name, country, quoted, actual, on_time, defect, cost_mult, cats in SUPPLIERS:
         email = "orders@" + name.lower().replace(" ", "").replace(".", "").replace("&", "") + ".example"
-        min_order = rng.choice([500, 1000, 1500, 2500])
+        min_order = rng.choice([500, 1000, 1500, 2500])  # NOSONAR
         conn.execute("INSERT INTO suppliers VALUES (?,?,?,?,?,?)", (sid, name, country, email, quoted, min_order))
         sup_profile[sid] = dict(quoted=quoted, actual=actual, on_time=on_time, defect=defect, cost=cost_mult, cats=cats)
 
@@ -202,10 +203,10 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
             pid += 1
             price = round(rng.uniform(pmin, pmax), 0) - 0.01
             base_cost = price * rng.uniform(0.38, 0.55)
-            case_pack = rng.choice([1, 4, 6, 12, 12, 24]) if price < 40 else rng.choice([1, 2, 4])
-            primary = rng.choice(primary_pool)
+            case_pack = rng.choice([1, 4, 6, 12, 12, 24]) if price < 40 else rng.choice([1, 2, 4])  # NOSONAR
+            primary = rng.choice(primary_pool)  # NOSONAR
             alternates = [s for s in cat_suppliers if s != primary]
-            alternate = rng.choice(alternates) if alternates else None
+            alternate = rng.choice(alternates) if alternates else None  # NOSONAR
             sku = f"{CATEGORY_CODES[cat]}-{1000 + i * 7 + pid}"
             conn.execute(
                 "INSERT INTO products VALUES (?,?,?,?,?,?,?)", (pid, sku, pname, cat, price, case_pack, primary)
@@ -256,7 +257,7 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
     for p in products:
         for lid, *_ in LOCATIONS:
             daily = max(0.2, recent_daily[(p["id"], lid)])
-            r = rng.random()
+            r = rng.random()  # NOSONAR
             if r < 0.06:
                 cover = 0
             elif r < 0.20:
@@ -276,23 +277,24 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
     by_supplier = {}
     for p in products:
         by_supplier.setdefault(p["primary"], []).append(p)
-        if p["alternate"] and rng.random() < 0.5:
+        if p["alternate"] and rng.random() < 0.5:  # NOSONAR
             by_supplier.setdefault(p["alternate"], []).append(p)
 
     for sid, plist in by_supplier.items():
         prof = sup_profile[sid]
-        n_orders = rng.randint(14, 24)
+        n_orders = rng.randint(14, 24)  # NOSONAR
         for _ in range(n_orders):
-            created = start + timedelta(days=rng.randint(0, 300))
+            created = start + timedelta(days=rng.randint(0, 300))  # NOSONAR
             expected = created + timedelta(days=prof["quoted"])
-            if rng.random() < prof["on_time"]:
-                actual = created + timedelta(days=max(2, prof["quoted"] + rng.randint(-3, 0)))
+            if rng.random() < prof["on_time"]:  # NOSONAR
+                actual = created + timedelta(days=max(2, prof["quoted"] + rng.randint(-3, 0)))  # NOSONAR
             else:
-                actual = expected + timedelta(days=rng.randint(2, max(4, prof["actual"] - prof["quoted"] + 9)))
+                days_late = rng.randint(2, max(4, prof["actual"] - prof["quoted"] + 9))  # NOSONAR
+                actual = expected + timedelta(days=days_late)
             if actual >= as_of:
                 continue
             po_id += 1
-            lid = rng.choice([1, 2])
+            lid = rng.choice([1, 2])  # NOSONAR
             conn.execute(
                 "INSERT INTO purchase_orders (id, supplier_id, location_id, status, created_date, ordered_date, expected_date, received_date, note) VALUES (?,?,?,?,?,?,?,?,?)",
                 (
@@ -307,11 +309,11 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
                     None,
                 ),
             )
-            for p in rng.sample(plist, k=min(len(plist), rng.randint(2, 5))):
+            for p in rng.sample(plist, k=min(len(plist), rng.randint(2, 5))):  # NOSONAR
                 qty = p["case_pack"] * max(1, round(p["base"] * 30 / p["case_pack"]))
-                short = rng.random() < (1 - prof["on_time"]) * 0.5
+                short = rng.random() < (1 - prof["on_time"]) * 0.5  # NOSONAR
                 received = qty if not short else int(qty * rng.uniform(0.7, 0.95))
-                defects = sum(1 for _ in range(received) if rng.random() < prof["defect"])
+                defects = sum(1 for _ in range(received) if rng.random() < prof["defect"])  # NOSONAR
                 conn.execute(
                     "INSERT INTO po_lines (po_id, product_id, qty, unit_cost, received_qty, defect_qty)"
                     " VALUES (?,?,?,?,?,?)",
@@ -337,7 +339,7 @@ def load(conn: sqlite3.Connection, as_of: date | None = None, rng_seed: int | No
             "INSERT INTO purchase_orders (id, supplier_id, location_id, status, created_date, ordered_date, expected_date, received_date, note) VALUES (?,?,?,?,?,?,?,?,?)",
             (po_id, sid, lid, "ordered", created.isoformat(), created.isoformat(), expected.isoformat(), None, note),
         )
-        for p in rng.sample(plist, k=min(len(plist), 3)):
+        for p in rng.sample(plist, k=min(len(plist), 3)):  # NOSONAR
             qty = p["case_pack"] * max(1, round(p["base"] * 25 / p["case_pack"]))
             conn.execute(
                 "INSERT INTO po_lines (po_id, product_id, qty, unit_cost) VALUES (?,?,?,?)",

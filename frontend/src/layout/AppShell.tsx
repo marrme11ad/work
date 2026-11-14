@@ -119,7 +119,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
               <ThemeSwitch />
             </div>
             <div className="flex gap-2">
-              <button className="btn flex-1" onClick={() => { sheet.current?.close(); signOut() }}><LogOut aria-hidden="true" />{signOutLabel}</button>
+              <button className="btn flex-1" onClick={() => { sheet.current?.close(); void signOut() }}><LogOut aria-hidden="true" />{signOutLabel}</button>
               <button className="btn flex-1" onClick={() => sheet.current?.close()}>Close</button>
             </div>
           </div>

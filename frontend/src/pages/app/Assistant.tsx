@@ -34,7 +34,7 @@ export default function Assistant() {
     }
   }
 
-  useEffect(() => { if (!greeted.current) { greeted.current = true; send('hi', true) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!greeted.current) { greeted.current = true; void send('hi', true) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
 
   return (
@@ -75,7 +75,7 @@ export default function Assistant() {
           {busy && <div className="msg bot muted">Looking that up&hellip;</div>}
           <div ref={end} />
         </div>
-        <form className="chat-input" onSubmit={e => { e.preventDefault(); send(input) }}>
+        <form className="chat-input" onSubmit={e => { e.preventDefault(); void send(input) }}>
           <label htmlFor="chat-input" className="sr-only">Your question</label>
           <input id="chat-input" type="text" value={input} onChange={e => setInput(e.target.value)} placeholder="e.g. What will run out in the next 10 days?" />
           <button className="btn primary" disabled={busy || !input.trim()}>Send</button>

@@ -176,7 +176,7 @@ export default function UiNotes() {
           </div>
           <textarea ref={textRef} rows={3} value={comment} onChange={e => setComment(e.target.value)}
                     placeholder="Optional: say what you'd like instead, e.g. 'make this smaller and grey'"
-                    onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveNote(true) }}
+                    onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void saveNote(true) }}
                     className="mb-3 w-full rounded-lg border border-black/15 bg-white p-2 text-[13px] text-[#111] outline-none focus:border-[#f97316]" />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => saveNote(true)}
