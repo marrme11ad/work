@@ -78,7 +78,7 @@ export default function Assistant() {
         <form className="chat-input" onSubmit={e => { e.preventDefault(); void send(input) }}>
           <label htmlFor="chat-input" className="sr-only">Your question</label>
           <input id="chat-input" type="text" value={input} onChange={e => setInput(e.target.value)} placeholder="e.g. What will run out in the next 10 days?" />
-          <button className="btn primary" disabled={busy || !input.trim()}>Send</button>
+          <button type="submit" className="btn primary" disabled={busy || !input.trim()}>Send</button>
         </form>
       </div>
     </>

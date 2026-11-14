@@ -60,7 +60,7 @@ export function PrivacyRequest() {
             <label htmlFor="pr-details">Details (optional)</label>
             <textarea id="pr-details" rows={4} maxLength={2000} value={details} onChange={e => setDetails(e.target.value)} />
           </div>
-          <button className="btn primary">Send request</button>
+          <button type="submit" className="btn primary">Send request</button>
           <p className="hint">You can also email <a href={`mailto:${site.business.privacy_email}`}>{site.business.privacy_email}</a>.
             See the <a href="#/legal/privacy">Privacy Policy</a> for your rights.</p>
         </form>

@@ -33,7 +33,7 @@ export default function OrganizationTab() {
             <Field id="org-name" label={`Type "${user!.org_name}" to confirm`} value={name} onChange={e => setName(e.target.value)} autoComplete="off" />
             <Field id="org-pw" label="Your password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
             <div className="toolbar">
-              <button className="btn danger" disabled={!password || name !== user!.org_name}>Permanently delete organization</button>
+              <button type="submit" className="btn danger" disabled={!password || name !== user!.org_name}>Permanently delete organization</button>
               <button type="button" className="btn" onClick={() => setConfirming(false)}>Cancel</button>
             </div>
           </form>
