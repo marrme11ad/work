@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..database import get_conn, row, rows
-from ..planning import adjustments, assistant, cache, forecasting, inventory, suppliers
+from ..planning import adjustments, assistant, assistant_ai, cache, forecasting, inventory, suppliers
 from .dependencies import RowId, current_user, require
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
@@ -58,6 +58,9 @@ def list_products():
             forecast_30d=round(f.total(30)),
             last_30d=round(sum(f.history[-30:])),
             wape=round(f.wape, 3),
+            model=f.model,
+            mae=round(f.metrics.get(f.model, {}).get("mae", 0.0), 2),
+            rmse=round(f.metrics.get(f.model, {}).get("rmse", 0.0), 2),
             worst_status=min((r["status"] for r in mine), key=lambda s: inventory.STATUS_ORDER[s]),
         )
     return prods
@@ -204,6 +207,8 @@ def product_forecast(
         params=fc.params,
         wape=fc.wape,
         naive_wape=fc.naive_wape,
+        model=fc.model,
+        metrics=fc.metrics,
         adjustments=notes,
         adjusted_next_30=round(sum(m * x for m, x in zip(mult[:30], fc.mean[:30], strict=False)) * share)
         if notes
@@ -371,10 +376,34 @@ def cancel_po(po_id: RowId):
 # ---------------------------------------------------------------- assistant
 
 
+class ChatTurn(BaseModel):
+    role: str = Field(max_length=10)
+    text: str = Field(max_length=4000)
+
+
 class ChatMessage(BaseModel):
     message: str = Field(max_length=assistant.MAX_QUESTION_LENGTH)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=20)
+    lang: str = Field(default="en", pattern="^(en|ru|es)$")  # the interface language, for AI answers
+
+
+@router.get("/assistant/status")
+def assistant_status(user: dict = Depends(current_user)):
+    """Whether questions are answered by the AI model, and whether this person could turn it on."""
+    return {
+        "ai": assistant_ai.enabled_for(user),
+        "available": assistant_ai.available(),
+        "can_enable": user["role"] == "admin" and not user["is_demo"],
+    }
 
 
 @router.post("/assistant")
-def ask_assistant(body: ChatMessage):
-    return assistant.answer(body.message)
+def ask_assistant(body: ChatMessage, user: dict = Depends(current_user)):
+    """Any question about the organization's data. The AI model answers when it is turned on and reachable;
+    otherwise, and for a greeting, the built-in rules do."""
+    greeting = assistant.is_greeting(body.message)
+    if not greeting and assistant_ai.enabled_for(user):
+        reply = assistant_ai.answer(user["org_id"], body.message, [t.model_dump() for t in body.history], body.lang)
+        if reply:
+            return reply
+    return {**assistant.answer(body.message), "source": "rules"}

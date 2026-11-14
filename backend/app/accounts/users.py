@@ -197,6 +197,7 @@ ORGANIZATION_COLUMNS_ADDED_LATER = (
     ("money_back_used", "ALTER TABLE organizations ADD COLUMN money_back_used INTEGER NOT NULL DEFAULT 0"),
     ("payment_status", "ALTER TABLE organizations ADD COLUMN payment_status TEXT"),
     ("ai_import_help", "ALTER TABLE organizations ADD COLUMN ai_import_help INTEGER NOT NULL DEFAULT 0"),
+    ("ai_assistant", "ALTER TABLE organizations ADD COLUMN ai_assistant INTEGER NOT NULL DEFAULT 0"),
     ("is_demo", "ALTER TABLE organizations ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0"),
     ("demo_expires_at", "ALTER TABLE organizations ADD COLUMN demo_expires_at TEXT"),
 )
@@ -310,7 +311,7 @@ def create_session(user_id: int, hours: int | None = None) -> str:
 def user_for_session(token: str) -> dict | None:
     return one(
         """
-        SELECT u.*, o.name AS org_name, o.data_source, o.is_demo FROM sessions s
+        SELECT u.*, o.name AS org_name, o.data_source, o.is_demo, o.ai_assistant FROM sessions s
         JOIN users u ON u.id=s.user_id JOIN organizations o ON o.id=u.org_id
         WHERE s.token_hash=? AND s.expires_at > ? AND u.status='active'""",
         (_hash_token(token), iso(now())),
@@ -343,6 +344,7 @@ def public_user(u: dict) -> dict:
         "org_name",
         "data_source",
         "is_demo",
+        "ai_assistant",
     )
     return {k: u[k] for k in keep if k in u}
 

@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import type { User } from '../api/types'
 import Footer from '../components/Footer'
 import { LogoMark } from '../components/Logo'
+import LanguageSwitch from '../components/LanguageSwitch'
 import SoundToggle from '../components/SoundToggle'
 import { useApi } from '../hooks/useApi'
 import { useApp } from '../state/appContext'
@@ -79,7 +80,8 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           {asOf}
           {userChip}
           <div className="flex items-center justify-between gap-2 px-1.5">
-            <SoundToggle withLabel />
+            <LanguageSwitch />
+            <SoundToggle />
             <button className="btn small ghost" onClick={signOut}><LogOut aria-hidden="true" />{signOutLabel}</button>
           </div>
         </div>
@@ -90,7 +92,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           <a href="#/dashboard" className="brand-row !p-0">
             <LogoMark size={26} /><span className="brand">{site.product_name}</span>
           </a>
-          <SoundToggle />
+          <span className="flex items-center gap-2"><LanguageSwitch /><SoundToggle /></span>
         </header>
         {!!user.is_demo && <DemoBanner />}
         <ImportPreviewBanner />

@@ -10,9 +10,8 @@ secrets.env
 # Dependencies and build output: recreated with "pip install" and "npm install" / "npm run build"
 backend/.venv/
 frontend/node_modules/
-frontend/dist/
-frontend/ui-notes.json
-frontend/ui-notes.json.tmp
+frontend/dist
+frontend/dist-mobile/
 __pycache__/
 *.pyc
 .ruff_cache/

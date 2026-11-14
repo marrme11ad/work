@@ -2,6 +2,7 @@
 // plan. Nothing has changed yet; the real app pages can be opened on the new data, read-only.
 import { Eye } from 'lucide-react'
 import { ARROW, DASH, ELLIPSIS } from '../../../utils/symbols'
+import { DataCheck } from './Guide'
 import type { Catalog, Example, FileReport, Report, Snapshot } from './types'
 
 const n = (x: number) => x.toLocaleString()
@@ -79,16 +80,17 @@ export default function ReportStep({ report, catalog, busy, onPreview, onAccept,
   const c = report.created
   return (
     <>
+      {report.advice && <DataCheck advice={report.advice} />}
       <div className="card">
         <h2>What will change</h2>
         <p><b>Nothing has changed yet.</b> This is what accepting would do: {n(t.new)} new, {n(t.changed)} changed, {n(t.unchanged)} unchanged, {n(t.skipped)} skipped. Nothing is ever deleted, and purchase orders, signals and adjustments made in the app are left alone.</p>
         {report.replaces_sample && <div className="notice" role="note"><b>This replaces the sample company.</b> Your account still holds invented sample data. The first real import replaces it, so real and invented data don&rsquo;t mix. You can undo this for 14 days.</div>}
         <Impact before={report.impact.before} after={report.impact.after} replaces={report.replaces_sample} />
         <div className="toolbar">
-          <button className="btn" disabled={busy} onClick={onPreview}><Eye aria-hidden="true" />Look around the app on the new data</button>
           <button className="btn primary" disabled={busy} onClick={onAccept}>Accept: apply these changes</button>
-          <button className="btn" disabled={busy} onClick={onReject}>Reject: discard</button>
-          <button className="btn ghost" disabled={busy} onClick={onChangeMatching}>Change the matching</button>
+          <button className="btn" disabled={busy} onClick={onPreview}><Eye aria-hidden="true" />Look around the app on the new data first</button>
+          <button className="btn ghost" disabled={busy} onClick={onChangeMatching}>Back: change the matching</button>
+          <button className="btn ghost" disabled={busy} onClick={onReject}>Cancel this import</button>
         </div>
       </div>
       {(c.products_count > 0 || c.locations_count > 0 || c.suppliers_count > 0) && (

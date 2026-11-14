@@ -17,6 +17,9 @@ export default function CookiePolicy() {
         <tbody>
           <tr><td><code>scm_session</code></td><td>Strictly necessary, first party</td><td>Keeps you signed in. Page scripts can't read it.</td><td>14 days (24 hours for the demo)</td></tr>
           <tr><td><code>scm_consent</code></td><td>Strictly necessary, first party</td><td>Remembers your analytics choice, so we don't ask again on every page</td><td>6 months</td></tr>
+          <tr><td><code>scm_lang</code></td><td>Preference you set, first party. Kept in your browser's local storage, not a cookie</td>
+            <td>Remembers the language you picked (English, Russian or Spanish). It is never stored by us; it is sent along with an Assistant question or a data import only so AI answers come back in that language.</td>
+            <td>Until you clear this site's data</td></tr>
           <tr><td><code>scm_sound</code></td><td>Preference you set, first party. Kept in your browser's local storage, not a cookie</td>
             <td>Remembers that you turned the interface sounds off, only if you do. It is never sent to us.</td>
             <td>Until you turn sounds back on or clear this site's data</td></tr>

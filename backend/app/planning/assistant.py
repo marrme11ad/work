@@ -364,9 +364,14 @@ def help_reply():
     )
 
 
+def is_greeting(message: str) -> bool:
+    text = message[:MAX_QUESTION_LENGTH].lower().strip()
+    return not text or bool(re.fullmatch(r"(hi|hello|hey|help|\?)[!. ]*", text))
+
+
 def answer(message: str) -> dict:
     text = message[:MAX_QUESTION_LENGTH].lower().strip()
-    if not text or re.fullmatch(r"(hi|hello|hey|help|\?)[!. ]*", text):
+    if is_greeting(message):
         return help_reply()
 
     product = _match_product(text)

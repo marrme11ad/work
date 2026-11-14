@@ -1,22 +1,28 @@
 // Forecasts: product list, and per-product demand chart with sourcing options.
 import { useMemo, useState } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { Product, SupplierOption } from '../../api/types'
+import type { ModelErrors, ModelName, Product, SupplierOption } from '../../api/types'
 import { StatusBadge } from '../../components/Badges'
 import { tone } from '../../lib/utils'
 import { ChartFrame } from '../../components/ChartFrame'
+import EditDialog from '../../components/EditDialog'
 import { LinkRow } from '../../components/LinkRow'
 import { Loading } from '../../components/Loading'
 import { useApi } from '../../hooks/useApi'
+import { useSort, type SortColumns } from '../../hooks/useSort'
 import { useThemeColors } from '../../hooks/useThemeColors'
+import { api } from '../../api/client'
+import { useApp } from '../../state/appContext'
+import { can } from '../../state/permissions'
 import { pct, shortDate } from '../../utils/format'
 import { DASH, DOWN, MINUS, UP } from '../../utils/symbols'
 
 interface ForecastData {
-  product: { id: number; sku: string; name: string; category: string; price: number }
+  product: { id: number; sku: string; name: string; category: string; price: number; case_pack: number; primary_supplier_id: number }
   points: { date: string; actual?: number; forecast?: number; lower?: number; upper?: number; adjusted?: number }[]
-  params: { alpha: number; beta: number; gamma: number; phi: number }
+  params: Record<string, number>
   wape: number; naive_wape: number; next_30: number; last_30: number
+  model: ModelName; metrics: Partial<Record<'holt_winters' | 'linear_regression' | 'seasonal_naive', ModelErrors>>
   adjustments: string[]; adjusted_next_30: number | null
   suppliers: SupplierOption[]
 }
@@ -39,6 +45,44 @@ function FcTooltip({ active, payload, label }: { active?: boolean; payload?: { p
   )
 }
 
+const MODEL_LABEL: Record<string, string> = {
+  holt_winters: 'Holt-Winters', linear_regression: 'Linear regression', seasonal_naive: 'Seasonal naive (baseline)', average: 'Average (short history)',
+}
+
+/** How each model did on the last 28 days it didn't see. The model in use is marked; lower is better in every column. */
+function ModelComparison({ data }: { data: ForecastData }) {
+  const names = (['holt_winters', 'linear_regression', 'seasonal_naive'] as const).filter(n => data.metrics[n])
+  if (!names.length) return <p className="muted">Not enough sales history to test models yet (needs about seven weeks).</p>
+  const best = (k: keyof ModelErrors) => Math.min(...names.map(n => data.metrics[n]![k]))
+  return (
+    <div className="table-wrap">
+      <table className="model-table">
+        <thead><tr><th>Model</th><th className="num">WAPE</th><th className="num">MAE (units/day)</th><th className="num">RMSE (units/day)</th></tr></thead>
+        <tbody>
+          {names.map(n => {
+            const m = data.metrics[n]!
+            return (
+              <tr key={n} className={n === data.model ? 'chosen' : ''}>
+                <td>{MODEL_LABEL[n]}{n === data.model && <span className="tag ml-2">In use</span>}</td>
+                {(['wape', 'mae', 'rmse'] as const).map(k => (
+                  <td key={k} className={`num${m[k] === best(k) ? ' best' : ''}`}>{k === 'wape' ? pct(m[k]) : m[k].toFixed(2)}</td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const PRODUCT_COLUMNS: SortColumns<Product> = {
+  product: p => p.name, category: p => p.category, last: p => p.last_30d, next: p => p.forecast_30d,
+  change: p => (p.last_30d ? p.forecast_30d / p.last_30d - 1 : 0), wape: p => p.wape, mae: p => p.mae, rmse: p => p.rmse,
+  model: p => p.model, on_hand: p => p.on_hand,
+  stock: p => ({ stockout: 0, critical: 1, reorder: 2, on_order: 3, overstock: 4, ok: 5 } as const)[p.worst_status],
+}
+
 function ProductList() {
   const { data, error } = useApi<Product[]>('/products')
   const [category, setCategory] = useState('all')
@@ -46,6 +90,7 @@ function ProductList() {
   const rows = useMemo(() => (data ?? []).filter(p =>
     (category === 'all' || p.category === category) && (!q || `${p.name} ${p.sku}`.toLowerCase().includes(q.toLowerCase()))),
   [data, category, q])
+  const { sorted, th } = useSort(rows, PRODUCT_COLUMNS)
   if (!data) return <Loading error={error} />
   const cats = [...new Set(data.map(p => p.category))]
   return (
@@ -53,7 +98,7 @@ function ProductList() {
       <div className="page-head">
         <div>
           <h1>Demand forecasts</h1>
-          <p className="sub">Statistical forecasts (Holt-Winters with weekly seasonality), tuned per product and tested on the last 28 days. Error is the average miss on that test. Lower is better.</p>
+          <p className="sub">Two models are tested for every product on the last 28 days: Holt-Winters (weekly seasonality and trend) and linear regression (trend plus a weekday effect). The more accurate one is used. WAPE, MAE and RMSE are its errors on that test; lower is better.</p>
         </div>
       </div>
       <div className="toolbar">
@@ -67,12 +112,12 @@ function ProductList() {
         <table>
           <thead>
             <tr>
-              <th>Product</th><th>Category</th><th className="num">Last 30d</th><th className="num">Next 30d</th>
-              <th className="num">Change</th><th className="num">Error (WAPE)</th><th className="num">On hand</th><th>Stock</th>
+              {th('product', 'Product')}{th('category', 'Category')}{th('last', 'Last 30d', true)}{th('next', 'Next 30d', true)}
+              {th('change', 'Change', true)}{th('model', 'Model')}{th('wape', 'WAPE', true)}{th('mae', 'MAE', true)}{th('rmse', 'RMSE', true)}{th('on_hand', 'On hand', true)}{th('stock', 'Stock')}
             </tr>
           </thead>
           <tbody>
-            {rows.map(p => {
+            {sorted.map(p => {
               const ch = p.last_30d ? p.forecast_30d / p.last_30d - 1 : 0
               return (
                 <LinkRow key={p.id} href={`#/forecast/${p.id}`}>
@@ -81,7 +126,10 @@ function ProductList() {
                   <td className="num">{p.last_30d.toLocaleString()}</td>
                   <td className="num"><b>{p.forecast_30d.toLocaleString()}</b></td>
                   <td className="num"><span aria-hidden="true">{ch >= 0 ? UP : DOWN}</span> {ch >= 0 ? '+' : MINUS}{Math.abs(Math.round(ch * 100))}%</td>
+                  <td>{MODEL_LABEL[p.model] ?? p.model}</td>
                   <td className="num">{pct(p.wape)}</td>
+                  <td className="num">{p.mae.toFixed(2)}</td>
+                  <td className="num">{p.rmse.toFixed(2)}</td>
                   <td className="num">{p.on_hand.toLocaleString()}</td>
                   <td><StatusBadge status={p.worst_status} /></td>
                 </LinkRow>
@@ -96,7 +144,10 @@ function ProductList() {
 
 export default function Forecast({ productId }: { productId: number | null }) {
   const [location, setLocation] = useState('all')
-  const { data, error } = useApi<ForecastData>(productId ? `/forecast/${productId}${location !== 'all' ? `?location_id=${location}` : ''}` : null)
+  const { user } = useApp()
+  const editable = can(user, 'editData')
+  const { data: allSuppliers } = useApi<{ id: number; name: string }[]>(editable && productId ? '/suppliers' : null)
+  const { data, error, reload } = useApi<ForecastData>(productId ? `/forecast/${productId}${location !== 'all' ? `?location_id=${location}` : ''}` : null)
   const { data: meta } = useApi<{ as_of: string; locations: { id: number; name: string }[] }>('/meta')
   const c = useThemeColors()
 
@@ -112,7 +163,45 @@ export default function Forecast({ productId }: { productId: number | null }) {
         <div>
           <a className="btn small" href="#/forecast">&larr; All products</a>
           <h1 style={{ marginTop: 10 }}>{data.product.name}</h1>
-          <p className="sub">{data.product.sku} &middot; {data.product.category} &middot; ${data.product.price.toFixed(2)}</p>
+          <p className="sub">{data.product.sku} &middot; {data.product.category} &middot; ${data.product.price.toFixed(2)} &middot; case of {data.product.case_pack}</p>
+          {editable && (
+            <div className="toolbar !mt-3 !mb-0">
+              <EditDialog title="Edit product" buttonLabel="Edit product"
+                note="The SKU can't be changed here, because imports recognise products by it."
+                initial={{ name: data.product.name, category: data.product.category, price: String(data.product.price),
+                  case_pack: String(data.product.case_pack), primary_supplier_id: String(data.product.primary_supplier_id) }}
+                fields={[
+                  { key: 'name', label: 'Name' },
+                  { key: 'category', label: 'Category' },
+                  { key: 'price', label: 'Selling price ($)', type: 'number', min: 0, step: '0.01' },
+                  { key: 'case_pack', label: 'Units per case', type: 'number', min: 1, step: '1', hint: 'Suggested orders are rounded up to whole cases.' },
+                  { key: 'primary_supplier_id', label: 'Main supplier', type: 'select',
+                    options: (allSuppliers ?? []).map(s => ({ value: String(s.id), label: s.name })) },
+                ]}
+                onSave={async v => {
+                  await api.patch(`/products/${data.product.id}`, {
+                    ...(v.name !== undefined && { name: v.name }), ...(v.category !== undefined && { category: v.category }),
+                    ...(v.price !== undefined && { price: Number(v.price) }), ...(v.case_pack !== undefined && { case_pack: Number(v.case_pack) }),
+                    ...(v.primary_supplier_id !== undefined && { primary_supplier_id: Number(v.primary_supplier_id) }),
+                  })
+                  reload()
+                }} />
+              <EditDialog title="Set a supplier's cost" buttonLabel="Set a supplier's cost"
+                note="What this supplier charges per unit. A supplier that doesn't sell this product yet is added as an option."
+                initial={{ supplier_id: String(data.product.primary_supplier_id), unit_cost: String(data.suppliers.find(o => o.supplier_id === data.product.primary_supplier_id)?.unit_cost ?? '') }}
+                fields={[
+                  { key: 'supplier_id', label: 'Supplier', type: 'select', options: (allSuppliers ?? []).map(s => ({ value: String(s.id), label: s.name })) },
+                  { key: 'unit_cost', label: 'Unit cost ($)', type: 'number', min: 0, step: '0.01' },
+                ]}
+                onSave={async v => {
+                  const supplier = v.supplier_id ?? String(data.product.primary_supplier_id)
+                  const cost = Number(v.unit_cost ?? data.suppliers.find(o => String(o.supplier_id) === supplier)?.unit_cost)
+                  if (!(cost > 0)) throw new Error('Enter a unit cost above 0')
+                  await api.put(`/products/${data.product.id}/costs/${supplier}`, { unit_cost: cost })
+                  reload()
+                }} />
+            </div>
+          )}
         </div>
         <label className="sr-only" htmlFor="fc-location">Location</label>
         <select id="fc-location" value={location} onChange={e => setLocation(e.target.value)}>
@@ -123,13 +212,23 @@ export default function Forecast({ productId }: { productId: number | null }) {
 
       <div className="grid kpis">
         <div className="card kpi"><div className="label">Forecast, next 30 days</div><div className="value">{data.next_30.toLocaleString()} units</div>
-          <div className="hint">{change >= 0 ? '+' : ''}{Math.round(change * 100)}% vs last 30 days ({data.last_30.toLocaleString()})</div>
+          <div className="hint">{`${change >= 0 ? '+' : ''}${Math.round(change * 100)}% vs last 30 days (${data.last_30.toLocaleString()})`}</div>
           {data.adjusted_next_30 != null && <div className="hint">{data.adjusted_next_30.toLocaleString()} units with signal adjustments</div>}</div>
         <div className="card kpi"><div className="label">Backtest error (WAPE)</div><div className="value">{pct(data.wape)}</div>
-          <div className="hint">{better > 0 ? `${Math.round(better * 100)}% better than` : 'no better than'} the naive baseline ({pct(data.naive_wape)})</div></div>
-        <div className="card kpi"><div className="label">Model settings</div><div className="value" style={{ fontSize: 15, marginTop: 8 }}>
-          &alpha; {data.params.alpha} &middot; &beta; {data.params.beta} &middot; &gamma; {data.params.gamma}</div>
-          <div className="hint">Level, trend and seasonality smoothing</div></div>
+          <div className="hint">{better > 0 ? `${Math.round(better * 100)}% better than the naive baseline (${pct(data.naive_wape)})` : `No better than the naive baseline (${pct(data.naive_wape)})`}</div></div>
+        <div className="card kpi"><div className="label">Model in use</div><div className="value" style={{ fontSize: 18, marginTop: 8 }}>{MODEL_LABEL[data.model] ?? data.model}</div>
+          <div className="hint">{data.model === 'holt_winters'
+            ? <>&alpha; {data.params.alpha} &middot; &beta; {data.params.beta} &middot; &gamma; {data.params.gamma} (level, trend, seasonality)</>
+            : data.model === 'linear_regression'
+              ? <>Trend {data.params.slope_per_day >= 0 ? '+' : ''}{data.params.slope_per_day} units/day, plus a weekday effect</>
+              : 'Too little history to test a model'}</div></div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h2>Model accuracy on the last 28 days</h2>
+        <p className="hint !mt-0">Each model is fitted without the last 28 days, then compared with what really sold. WAPE is the total miss as a share of sales,
+          MAE the average miss per day in units, RMSE the same but weighting big misses more. The model with the lowest WAPE is used.</p>
+        <ModelComparison data={data} />
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>

@@ -1,12 +1,20 @@
-// Settings > Organization: export all data or delete the organization.
+// Settings > Organization: AI answers in the Assistant, export all data, or delete the organization.
+import { Sparkles } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../api/client'
 import { Field, FormError } from '../../components/FormFields'
+import { useApi } from '../../hooks/useApi'
 import { useApp } from '../../state/appContext'
 import { download } from '../../utils/download'
 
 export default function OrganizationTab() {
-  const { user } = useApp()
+  const { user, refreshUser } = useApp()
+  const { data: ai } = useApi<{ ai: boolean; available: boolean }>('/assistant/status')
+  const [aiOn, setAiOn] = useState<boolean | null>(null)
+  const aiEnabled = aiOn ?? !!user!.ai_assistant
+  const switchAi = async (on: boolean) => {
+    await api.put('/org/ai-assistant', { enabled: on }); setAiOn(on); void refreshUser()
+  }
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [err, setErr] = useState<string | null>(null)
@@ -19,6 +27,21 @@ export default function OrganizationTab() {
   }
   return (
     <div className="grid" style={{ maxWidth: 720 }}>
+      <div className="card">
+        <h2><Sparkles aria-hidden="true" className="h-4 w-4 text-brand" />AI answers in the Assistant</h2>
+        <p>With this on, people in {user!.org_name} can ask the Assistant <b>any question</b> about your stock, sales, forecasts,
+          suppliers and orders, and an AI model (Anthropic&rsquo;s Claude) writes the answer.</p>
+        <p className="hint">To do that, each question is sent to Anthropic together with a summary of your planning data: stock status, the most
+          urgent items, the products the question names, supplier scores and open purchase orders. People&rsquo;s names, email addresses and
+          supplier contact details are never included. Off until you turn it on;
+          without it, the built-in rules answer common questions.</p>
+        {ai && !ai.available
+          ? <div className="notice">AI answers need the server&rsquo;s <code>ANTHROPIC_API_KEY</code> secret to be set (see SECURITY.md).</div>
+          : <label className="check">
+              <input type="checkbox" checked={aiEnabled} onChange={e => void switchAi(e.target.checked)} />
+              <span><b>Use AI to answer questions in the Assistant</b></span>
+            </label>}
+      </div>
       <div className="card">
         <h2>Export organization data</h2>
         <p>Download all of {user!.org_name}'s planning data (products, sales, inventory, suppliers, purchase orders) and the member list as JSON.</p>

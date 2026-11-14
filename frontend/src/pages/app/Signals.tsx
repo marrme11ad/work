@@ -164,7 +164,7 @@ function StatusLine({ data, onRefresh }: { data: SignalsOverview; onRefresh: () 
           {data.enabled ? ` ${DOT} checks run every ${data.interval_min} min` : ` ${DOT} scheduled checks are turned off on this server`}
         </div>
         <div className="muted small">
-          Watching {locs} location{locs === 1 ? '' : 's'} and {countries} supplier countr{countries === 1 ? 'y' : 'ies'}
+          {`Watching ${locs} location${locs === 1 ? '' : 's'} and ${countries} supplier countr${countries === 1 ? 'y' : 'ies'}`}
           {can(user, 'manageLocations') && <> &middot; <a href="#/settings/locations">Change locations</a></>}
           {` ${DOT} `}AI news analysis {data.ai.enabled ? `on (${data.ai.calls_today} of ${data.ai.daily_limit} reads today)` : 'off'}
         </div>

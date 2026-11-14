@@ -127,9 +127,12 @@ export default function DataProcessingAddendum() {
             <td><Value v="[FILL IN: check each service's terms and hosting]" /></td></tr>
           {site.signals_ai && (
             <tr><td>Anthropic, PBC</td><td>AI reading of the public news headlines behind news signals; and, only if the Customer's administrator
-              turns on &ldquo;AI help with unclear files&rdquo; (off by default), suggesting what the columns of an uploaded file are</td>
+              turns on &ldquo;AI help with unclear files&rdquo; (off by default), suggesting what the columns of an uploaded file are; and, only if the
+              administrator turns on &ldquo;AI answers in the Assistant&rdquo; (off by default), answering questions asked in the Assistant</td>
               <td>News: none, only public headlines and place names. File help: yes. At most 5 sample rows and the column titles of a file the built-in rules could
-                not place, with email addresses and phone numbers blanked, so they can still contain Customer Data such as product or supplier names.</td>
+                not place, with email addresses and phone numbers blanked, so they can still contain Customer Data such as product or supplier names.
+                Assistant: yes. The question and a summary of the planning data (products, stock, forecasts, supplier scores, open purchase orders),
+                without people's names, email addresses or supplier contact details.</td>
               <td><Value v="[FILL IN: e.g. USA]" /></td></tr>
           )}
         </tbody>

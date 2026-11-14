@@ -7,6 +7,7 @@ place, so it is easy to see what every request passes through.
 """
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,8 +17,8 @@ from fastapi.staticfiles import StaticFiles
 
 from . import background
 from .accounts import users
-from .api import auth, planning, public, settings, signals, ui_notes
-from .config import MAX_IMPORT_MB, SCHEDULER_ENABLED, SESSION_COOKIE, site
+from .api import auth, editing, planning, public, settings, signals
+from .config import DEMO_MAX_IMPORT_MB, FRONTEND, MAX_IMPORT_MB, SCHEDULER_ENABLED, SESSION_COOKIE, site
 from .database import DATA_DIR
 from .notifications import mailer
 from .security import credentials, log_safety, rate_limiting, request_guards, storage, validation
@@ -58,11 +59,13 @@ async def guard_request(request: Request, call_next):
     return response
 
 
-def _may_upload_data(scope: dict) -> bool:
-    """Only a signed-in admin of a real organization (not a demo) may send a large data file."""
+def _may_upload_data(scope: dict) -> bool | int:
+    """Only a signed-in admin may send a large data file; in a demo, up to DEMO_MAX_IMPORT_MB."""
     token = Request(scope).cookies.get(SESSION_COOKIE)
     user = users.user_for_session(token) if token else None
-    return bool(user and user["role"] == "admin" and not user["is_demo"])
+    if not user or user["role"] != "admin":
+        return False
+    return DEMO_MAX_IMPORT_MB * 1024 * 1024 if user["is_demo"] else True
 
 
 app.add_middleware(
@@ -89,7 +92,7 @@ async def email_not_sent(request: Request, problem: mailer.EmailNotSent):
 
 # ---------------------------------------------------------------- API
 
-for module in (planning, auth, settings, public, signals, ui_notes):
+for module in (planning, editing, auth, settings, public, signals):
     app.include_router(module.router)
 
 
@@ -99,10 +102,12 @@ def api_not_found(path: str):
 
 
 # ---------------------------------------------------------------- frontend
-# The built React app (frontend/dist): static assets, and index.html for every other path.
+# The built React app (frontend/dist, or frontend/dist-mobile for the phone app): static assets, the few files
+# at the top of the build (the phone app's manifest, icon and service worker), and index.html for every other path.
 # No other file on the server can be reached through these routes.
 # The build is looked for on every visit, so building the frontend while the server runs needs no restart.
-DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+DIST = Path(__file__).resolve().parents[2] / "frontend" / ("dist-mobile" if FRONTEND == "mobile" else "dist")
+TOP_LEVEL_FILE = re.compile(r"^[a-z0-9][a-z0-9_-]*\.(?:webmanifest|svg|png|js|ico)$")
 FRONTEND_NOT_BUILT = (
     "The website's pages have not been built yet.\n\n"
     "In the project folder, run:  npm run setup\n"
@@ -114,6 +119,8 @@ app.mount("/assets", StaticFiles(directory=DIST / "assets", check_dir=False), na
 
 @app.get("/{path:path}", include_in_schema=False)
 def frontend(path: str):
+    if TOP_LEVEL_FILE.fullmatch(path) and (DIST / path).is_file():  # one plain name, so never outside the build
+        return FileResponse(DIST / path, headers={"Cache-Control": "no-cache"})
     index = DIST / "index.html"
     if not index.exists():
         return PlainTextResponse(FRONTEND_NOT_BUILT, status_code=503)

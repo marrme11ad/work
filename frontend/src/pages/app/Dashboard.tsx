@@ -11,6 +11,7 @@ import { LinkRow } from '../../components/LinkRow'
 import { Loading } from '../../components/Loading'
 import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { useApi } from '../../hooks/useApi'
+import { useSort, type SortColumns } from '../../hooks/useSort'
 import { tone as toneVar } from '../../lib/utils'
 import { useThemeColors } from '../../hooks/useThemeColors'
 import { useApp } from '../../state/appContext'
@@ -74,6 +75,12 @@ function Action({ icon: Icon, tone, href, title, detail }: { icon: LucideIcon; t
   )
 }
 
+const ALERT_COLUMNS: SortColumns<Rec> = {
+  status: r => ({ stockout: 0, critical: 1, reorder: 2, on_order: 3, overstock: 4, ok: 5 } as const)[r.status], product: r => r.name,
+  location: r => r.location, on_hand: r => r.on_hand, days: r => r.days_of_cover, demand: r => r.avg_daily_demand,
+  qty: r => r.order_qty, supplier: r => r.supplier,
+}
+
 function greeting() {
   const h = new Date().getHours()
   return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
@@ -84,6 +91,7 @@ export default function Dashboard() {
   const { data, error } = useApi<Dash>('/dashboard')
   const { data: sig } = useApi<SignalsOverview>('/signals?status=open')
   const c = useThemeColors()
+  const { sorted: alerts, th } = useSort(data?.alerts ?? [], ALERT_COLUMNS)
   if (!data) return <Loading error={error} />
   const k = data.kpis
   const growth = k.revenue_last_30 ? k.revenue_next_30 / k.revenue_last_30 - 1 : 0
@@ -102,7 +110,7 @@ export default function Dashboard() {
           <h1>{greeting()}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
           <p className="sub">
             {actionCount
-              ? <>You have <b className="text-foreground">{actionCount} thing{actionCount === 1 ? '' : 's'}</b> to look at today. Here&rsquo;s your stock health across every location.</>
+              ? <>You have <b className="text-foreground">{`${actionCount} thing${actionCount === 1 ? '' : 's'}`}</b> to look at today. Here&rsquo;s your stock health across every location.</>
               : <>Nothing urgent today. Here&rsquo;s your stock health across every location.</>}
           </p>
         </div>
@@ -113,7 +121,7 @@ export default function Dashboard() {
             </button>
           )}
           <button className="btn" onClick={() => go('assistant')}><MessageCircleQuestion aria-hidden="true" />Ask a question</button>
-          {user && !user.is_demo && can(user, 'importData') && <button className="btn" onClick={() => go('settings/import')}><FileUp aria-hidden="true" />Import data</button>}
+          {user && can(user, 'importData') && <button className="btn" onClick={() => go('settings/import')}><FileUp aria-hidden="true" />Import data</button>}
         </div>
       </div>
 
@@ -181,17 +189,11 @@ export default function Dashboard() {
                 <td className="num">{p.actual != null ? money(p.actual) : DASH}</td><td className="num">{p.forecast != null ? money(p.forecast) : DASH}</td></tr>)}</tbody></table>}>
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={c.series1} stopOpacity={0.28} />
-                    <stop offset="100%" stopColor={c.series1} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
                 <CartesianGrid stroke={c.grid} vertical={false} />
                 <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 11 }} stroke={c.axis} tickLine={false} minTickGap={40} />
                 <YAxis tickFormatter={compactMoney} tick={{ fill: c.muted, fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
                 <Tooltip content={<RevenueTooltip />} cursor={{ stroke: c.axis }} />
-                <Area dataKey="actual" stroke={c.series1} strokeWidth={2.25} fill="url(#revFill)" dot={false}
+                <Area dataKey="actual" stroke={c.series1} strokeWidth={2.25} fill={c.series1} fillOpacity={0.12} dot={false}
                       activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} connectNulls={false} />
                 <Line dataKey="forecast" stroke={c.series2} strokeWidth={2.25} strokeDasharray="5 4" dot={false}
                       activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />
@@ -260,13 +262,13 @@ export default function Dashboard() {
         <table className="mt-3">
           <thead>
             <tr>
-              <th>Status</th><th>Product</th><th>Location</th><th className="num">On hand</th>
-              <th className="num">Days left</th><th className="num">Daily demand</th>
-              <th className="num">Suggested order</th><th>Best supplier</th>
+              {th('status', 'Status')}{th('product', 'Product')}{th('location', 'Location')}{th('on_hand', 'On hand', true)}
+              {th('days', 'Days left', true)}{th('demand', 'Daily demand', true)}
+              {th('qty', 'Suggested order', true)}{th('supplier', 'Best supplier')}
             </tr>
           </thead>
           <tbody>
-            {data.alerts.map(r => (
+            {alerts.map(r => (
               <LinkRow key={`${r.product_id}-${r.location_id}`} href={`#/forecast/${r.product_id}`}>
                 <td><StatusBadge status={r.status} /></td>
                 <td><a href={`#/forecast/${r.product_id}`}>{r.name}</a> <span className="muted">{r.sku}</span></td>

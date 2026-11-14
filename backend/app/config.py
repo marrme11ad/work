@@ -32,8 +32,13 @@ MAIL_FROM = os.environ.get("MAIL_FROM", "")
 
 DIGEST_HOUR = int(os.environ.get("DIGEST_HOUR", "7"))
 SCHEDULER_ENABLED = os.environ.get("SCM_DISABLE_SCHEDULER", "") != "1"
+# Which pages this server sends: "web" (the website and the desktop app, frontend/dist) or "mobile" (the phone
+# app, frontend/dist-mobile). app/mobile.py sets "mobile"; everything else about the two servers is the same.
+FRONTEND = "mobile" if os.environ.get("SCM_FRONTEND") == "mobile" else "web"
 # Largest data import an admin may upload, in megabytes (see security/request_guards.py)
 MAX_IMPORT_MB = int(os.environ.get("MAX_IMPORT_MB", "100"))
+# The same in a demo, where anyone can try an import without an account
+DEMO_MAX_IMPORT_MB = int(os.environ.get("DEMO_MAX_IMPORT_MB", "20"))
 
 
 @lru_cache

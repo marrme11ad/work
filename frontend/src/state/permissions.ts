@@ -13,6 +13,8 @@ const PERMISSIONS: Record<string, Role[]> = {
   applySignals: ['admin', 'buyer'],
   refreshSignals: ['admin'],
   manageLocations: ['admin'],
+  editData: ['admin', 'buyer'],
+  editStock: ['admin', 'buyer', 'warehouse'],
 }
 
 export function can(user: User | null, action: keyof typeof PERMISSIONS | string): boolean {
@@ -23,6 +25,6 @@ export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', buyer: 'Buyer'
 
 export const ROLE_HELP: Record<Role, string> = {
   admin: 'Everything, including team, billing, data import and deleting the organization.',
-  buyer: 'View everything; create, place, cancel and receive purchase orders.',
-  warehouse: 'View everything; mark purchase orders as received.',
+  buyer: 'View everything; create, place, cancel and receive purchase orders; change products, costs, suppliers and stock counts.',
+  warehouse: 'View everything; mark purchase orders as received and correct stock counts.',
 }

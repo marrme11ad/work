@@ -7,8 +7,10 @@ import { ApiError, api } from '../../api/client'
 import FileDrop from '../../components/FileDrop'
 import StatusMessage from '../../components/StatusMessage'
 import { play } from '../../utils/sound'
+import { LANG } from '../../i18n'
 import { setPreviewing } from '../../lib/importPreview'
 import { useApp } from '../../state/appContext'
+import { ImportSteps, WhatToUpload } from './import/Guide'
 import MatchStep from './import/MatchStep'
 import ReportStep from './import/ReportStep'
 import { AiCard, HistoryCard, UndoCard } from './import/SideCards'
@@ -29,7 +31,7 @@ function summaryText(s: Summary): string {
 }
 
 export default function DataImportTab() {
-  const { refreshUser, go } = useApp()
+  const { refreshUser, go, user } = useApp()
   const [data, setData] = useState<ImportResponse | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<ApiError | null>(null)
@@ -68,7 +70,7 @@ export default function DataImportTab() {
     setEditing(false); setFiles([])
     return api.post<ImportResponse>('/import', { files: payload })
   })
-  const build = (decisions: Record<string, Decision>) => act(() => api.post('/import/current/build', { decisions }), () => setEditing(false))
+  const build = (decisions: Record<string, Decision>) => act(() => api.post('/import/current/build', { decisions, lang: LANG }), () => setEditing(false))
   const cancel = () => act(() => api.post('/import/current/reject'))
   const accept = () => {
     if (data?.state?.report?.replaces_sample && !confirm('This replaces the sample company with your data. You can undo it for 14 days. Continue?')) return
@@ -86,8 +88,12 @@ export default function DataImportTab() {
 
   const state = data?.state
   const working = status === 'analysing' || status === 'building'
+  // Which of the four steps the person is on: upload, check the matching, review the changes, accept
+  const step = !state ? (done ? 4 : 0) : status === 'analysing' ? 0 : status === 'report' && !editing ? 2
+    : status === 'building' ? 2 : 1
   return (
     <div className="grid" style={{ maxWidth: 900 }}>
+      {data && <ImportSteps current={step} working={working} />}
       <StatusMessage msg={done} />
       {err && (
         <div className="notice error" role="alert">
@@ -97,13 +103,15 @@ export default function DataImportTab() {
       )}
       {!state && data && (
         <div className="card">
-          <h2>Import your data</h2>
+          <h2>Step 1: upload your files</h2>
           <p>
-            Currently using <b>{data.data_source === 'sample' ? 'sample data' : 'your imported data'}</b>. Upload any .csv or .xlsx files, with any file names,
-            one or several. We work out what each one holds (locations, suppliers, products, costs, stock, sales, purchase orders), show you what we found,
-            and show a demo of exactly what would change. <b>Nothing changes until you accept.</b> Importing adds and updates; it never deletes anything.
+            You&rsquo;re using <b>{data.data_source === 'sample' ? 'the sample company' : 'your own imported data'}</b>.
+            Drop in your spreadsheets and we&rsquo;ll work out what&rsquo;s in them. <b>Nothing changes until you press Accept</b> at the end,
+            and importing only adds and updates, it never deletes anything.
             {data.data_source === 'sample' && ' Your first real import replaces the sample company.'}
+            {user?.is_demo ? ' In the demo, your files stay private and are deleted with the demo within 24 hours.' : ''}
           </p>
+          <WhatToUpload />
           <div className="field">
             <FileDrop files={files} onChange={setFiles} accept=".csv,.xlsx" label="Files (.csv or .xlsx)" />
           </div>
@@ -115,7 +123,7 @@ export default function DataImportTab() {
       )}
       {working && state && (
         <div className="card" role="status" aria-live="polite">
-          <h2>{status === 'analysing' ? 'Reading your files' : 'Working out what will change'}</h2>
+          <h2>{status === 'analysing' ? 'Reading your files…' : 'Working out what will change…'}</h2>
           <progress max={1} value={state.progress} aria-label="Progress" style={{ width: '100%' }} />
           <p className="hint">{state.message}</p>
         </div>

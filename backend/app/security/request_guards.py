@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Request, Response
 
-from ..config import LOCAL_DEVELOPMENT_HOSTS, is_https, site
+from ..config import FRONTEND, LOCAL_DEVELOPMENT_HOSTS, is_https, site
 
 STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Called by other systems instead of by our own pages, and verified in another way: a mail program's
@@ -78,6 +78,12 @@ def forgery_problem(request: Request) -> str | None:
 # ---------------------------------------------------------------- response headers
 
 
+# No other site may show these pages in a frame. The phone app may frame itself: on a wide screen it shows itself
+# inside a phone-sized frame (frontend/src/mobile/PhoneFrame.tsx).
+FRAME_ANCESTORS = "'self'" if FRONTEND == "mobile" else "'none'"
+FRAME_OPTIONS = "SAMEORIGIN" if FRONTEND == "mobile" else "DENY"
+
+
 def _content_security_policy() -> str:
     """Only our own files may load and only our own scripts may run.
 
@@ -91,7 +97,7 @@ def _content_security_policy() -> str:
     return (
         f"default-src 'self'; script-src 'self'; connect-src 'self'{analytics_origin}; "
         "img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; "
-        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        f"frame-ancestors {FRAME_ANCESTORS}; base-uri 'self'; form-action 'self'"
     )
 
 
@@ -99,7 +105,7 @@ def add_security_headers(request: Request, response: Response) -> None:
     headers = response.headers
     headers["Content-Security-Policy"] = _content_security_policy()
     headers["X-Content-Type-Options"] = "nosniff"
-    headers["X-Frame-Options"] = "DENY"
+    headers["X-Frame-Options"] = FRAME_OPTIONS
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     headers["Cross-Origin-Opener-Policy"] = "same-origin"
@@ -118,7 +124,8 @@ class RequestSizeLimit:
 
     `large_upload_paths` maps a path to a bigger limit. The bigger limit applies only when
     `may_upload(scope)` says the sender is allowed to use it, so an anonymous visitor can never make the
-    server hold a large upload.
+    server hold a large upload. `may_upload` may also answer with a number of bytes: a smaller ceiling for
+    that sender (the demo uses this).
     """
 
     def __init__(
@@ -127,7 +134,7 @@ class RequestSizeLimit:
         *,
         default_limit: int = DEFAULT_MAX_REQUEST_BYTES,
         large_upload_paths: dict[str, int] | None = None,
-        may_upload: Callable[[dict], bool] = lambda scope: False,
+        may_upload: Callable[[dict], bool | int] = lambda scope: False,
     ):
         self.app = app
         self.default_limit = default_limit
@@ -136,7 +143,14 @@ class RequestSizeLimit:
 
     def _limit_for(self, scope: dict) -> int:
         larger = self.large_upload_paths.get(scope["path"])
-        return larger if larger and self.may_upload(scope) else self.default_limit
+        if not larger:
+            return self.default_limit
+        allowed = self.may_upload(scope)
+        if allowed is True:
+            return larger
+        if allowed and isinstance(allowed, int):
+            return max(self.default_limit, min(larger, allowed))
+        return self.default_limit
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":

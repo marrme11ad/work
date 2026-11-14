@@ -2,16 +2,49 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "web-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start:web"
+      ],
+      "port": 8000
+    },
+    {
       "name": "supply-chain-ai",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:backend"],
+      "runtimeArgs": [
+        "run",
+        "dev:backend"
+      ],
       "port": 8000
     },
     {
       "name": "frontend-live",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:frontend"],
+      "runtimeArgs": [
+        "run",
+        "dev:frontend"
+      ],
       "port": 5173
+    },
+    {
+      "name": "mobile-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start:mobile"
+      ],
+      "port": 8001
+    },
+    {
+      "name": "mobile-live",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:mobile"
+      ],
+      "port": 5174
     }
   ]
 }

@@ -26,7 +26,7 @@ log = logging.getLogger("settings")
 
 router = APIRouter(prefix="/api")
 admin = require("admin")
-demo_off = [Depends(no_demo)]  # email, payments, team and uploads are off in the demo
+demo_off = [Depends(no_demo)]  # email, payments, team and AI help are off in the demo; data import works there
 
 
 # ---------------------------------------------------------------- my account
@@ -381,6 +381,7 @@ class ImportDecision(BaseModel):
 
 class BuildBody(BaseModel):
     decisions: dict[Annotated[str, Field(max_length=20)], ImportDecision] = Field(max_length=500)
+    lang: str = Field(default="en", pattern="^(en|ru|es)$")  # the interface language, for the AI summary of the checks
 
 
 class AiHelpBody(BaseModel):
@@ -393,7 +394,7 @@ def _import_problems(problems: import_reading.ImportErrors) -> HTTPException:
     )
 
 
-@router.post("/import", dependencies=demo_off)
+@router.post("/import")
 def import_upload(body: ImportBody, user: dict = Depends(admin)):
     """Step 1: store the files and start working out what they hold. Poll GET /import/current."""
     rate_limiting.imports_per_organization.check(str(user["org_id"]))
@@ -406,7 +407,7 @@ def import_upload(body: ImportBody, user: dict = Depends(admin)):
     return import_state(user=user)
 
 
-@router.get("/import/current", dependencies=demo_off)
+@router.get("/import/current")
 def import_state(user: dict = Depends(admin)):
     org_id = user["org_id"]
     org = users.one("SELECT data_source, ai_import_help FROM organizations WHERE id=?", (org_id,)) or {}
@@ -417,23 +418,26 @@ def import_state(user: dict = Depends(admin)):
         "locations": import_session.location_names(org_id),
         "undo": import_session.undo_available(org_id),
         "history": import_session.history(org_id),
-        "ai": {"enabled": bool(org.get("ai_import_help")), "available": import_ai.available()},
+        # AI help sends file samples to Anthropic, so a demo (anyone, no account) can't turn it on
+        "ai": {"enabled": bool(org.get("ai_import_help")), "available": import_ai.available() and not user["is_demo"]},
     }
 
 
-@router.post("/import/current/build", dependencies=demo_off)
+@router.post("/import/current/build")
 def import_build(body: BuildBody, user: dict = Depends(admin)):
     """Step 2: the person's choices of what each file holds. Builds the demo in the background."""
     try:
         import_session.start_build(
-            user["org_id"], {key: decision.model_dump(exclude_none=True) for key, decision in body.decisions.items()}
+            user["org_id"],
+            {key: decision.model_dump(exclude_none=True) for key, decision in body.decisions.items()},
+            body.lang,
         )
     except import_reading.ImportErrors as problems:
         raise _import_problems(problems) from None
     return import_state(user=user)
 
 
-@router.post("/import/current/accept", dependencies=demo_off)
+@router.post("/import/current/accept")
 def import_accept(user: dict = Depends(admin)):
     rate_limiting.imports_per_organization.check(str(user["org_id"]))
     try:
@@ -448,13 +452,13 @@ def import_accept(user: dict = Depends(admin)):
     return {"summary": summary, **import_state(user=user)}
 
 
-@router.post("/import/current/reject", dependencies=demo_off)
+@router.post("/import/current/reject")
 def import_reject(user: dict = Depends(admin)):
     import_session.reject(user["org_id"])
     return import_state(user=user)
 
 
-@router.post("/import/undo", dependencies=demo_off)
+@router.post("/import/undo")
 def import_undo(user: dict = Depends(admin)):
     try:
         import_session.undo(user["org_id"])
@@ -485,7 +489,7 @@ def _csv_download(name: str, header: list[str], table_rows: list[list]) -> Plain
     )
 
 
-@router.get("/import/current/skipped/{use}.csv", dependencies=demo_off, response_class=PlainTextResponse)
+@router.get("/import/current/skipped/{use}.csv", response_class=PlainTextResponse)
 def import_skipped(use: RowId, user: dict = Depends(admin)):
     try:
         header, table_rows = import_session.skipped_rows(user["org_id"], use - 1)
@@ -494,7 +498,7 @@ def import_skipped(use: RowId, user: dict = Depends(admin)):
     return _csv_download(f"skipped-rows-{use}.csv", header, table_rows)
 
 
-@router.get("/import/current/complete-products.csv", dependencies=demo_off, response_class=PlainTextResponse)
+@router.get("/import/current/complete-products.csv", response_class=PlainTextResponse)
 def import_complete_products(user: dict = Depends(admin)):
     """A products file with the SKUs that were created with placeholders, ready to be filled in and uploaded."""
     try:
@@ -539,6 +543,19 @@ EXPORT_QUERIES = {
     "adjustments": "SELECT * FROM adjustments",
     "signal_runs": "SELECT * FROM signal_runs",
 }
+
+
+class AiAssistantBody(BaseModel):
+    enabled: bool
+
+
+@router.put("/org/ai-assistant", dependencies=demo_off)
+def ai_assistant_switch(body: AiAssistantBody, user: dict = Depends(admin)):
+    """The per-organization switch for AI answers in the Assistant (planning/assistant_ai.py). Off until an admin
+    turns it on, because each question sends a summary of the organization's planning data to Anthropic."""
+    with users.conn() as c:
+        c.execute("UPDATE organizations SET ai_assistant=? WHERE id=?", (int(body.enabled), user["org_id"]))
+    return {"enabled": body.enabled}
 
 
 @router.get("/org/export", dependencies=demo_off)
