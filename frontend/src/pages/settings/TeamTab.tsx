@@ -26,7 +26,7 @@ export default function TeamTab() {
   if (!data) return <Loading error={error} />
   return (
     <div className="grid">
-      <form className="card" noValidate onSubmit={e => { e.preventDefault(); act(() => api.post('/users/invite', { email, role }), `Invitation sent to ${email}.`).then(() => setEmail('')) }}>
+      <form className="card" noValidate onSubmit={e => { e.preventDefault(); void act(async () => { await api.post('/users/invite', { email, role }); setEmail('') }, `Invitation sent to ${email}.`) }}>
         <h2>Invite someone</h2>
         <FormError error={err} />
         <div className="toolbar" style={{ alignItems: 'flex-end' }}>

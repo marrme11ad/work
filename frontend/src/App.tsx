@@ -83,6 +83,7 @@ export default function App() {
   const [route, go] = useHashRoute()
   const [area] = useState(currentArea)
   const [site, setSite] = useState<Site | null>(null)
+  const [siteFailed, setSiteFailed] = useState(false)
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [dataVersion, setDataVersion] = useState(0)
   const [base, ...rest] = route.split('/')
@@ -93,8 +94,8 @@ export default function App() {
     setDataVersion(v => v + 1)
   }, [])
 
-  useEffect(() => { api.get<Site>('/site').then(setSite) }, [])
-  useEffect(() => { refreshUser() }, [refreshUser])
+  useEffect(() => { api.get<Site>('/site').then(setSite, () => setSiteFailed(true)) }, [])
+  useEffect(() => { void refreshUser() }, [refreshUser]) // refreshUser handles its own errors
   useEffect(() => {
     const onSignedOut = () => setUser(null)
     window.addEventListener('scm:signed-out', onSignedOut)
@@ -113,7 +114,7 @@ export default function App() {
 
   // "UI notes" (click a part of the page to ask Claude for a change): only while the app runs on this computer.
   // The server decides (backend/app/api/ui_notes.py); the tool's code is never loaded otherwise.
-  useEffect(() => { if (site?.ui_notes) import('./dev/mountUiNotes').then(m => m.mountUiNotes()) }, [site])
+  useEffect(() => { if (site?.ui_notes) void import('./dev/mountUiNotes').then(m => m.mountUiNotes()) }, [site])
 
   // Count the page view, by name only and only for visitors who agreed (utils/analytics.ts)
   const page = pageName(route)
@@ -126,6 +127,7 @@ export default function App() {
   }, [page, site])
 
   const ctx = useMemo(() => site && { user: user ?? null, site, go, refreshUser }, [site, user, go, refreshUser])
+  if (siteFailed) return <div className="empty error" role="alert">Couldn&rsquo;t reach the server. Check your connection, then reload the page.</div>
   if (!ctx || user === undefined) return <div className="empty" role="status">Loading&hellip;</div>
 
   const publicPage = (() => {

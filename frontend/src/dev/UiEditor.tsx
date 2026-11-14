@@ -14,7 +14,7 @@
 // Moving is previewed with a copy at the new place while the original is hidden, because the page's own
 // elements belong to React and must not be moved by anyone else.
 import { ArrowDown, ArrowUp, CornerLeftUp, Eye, EyeOff, Hand, MessageSquarePlus, Paintbrush, RotateCcw, Send, Undo2, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { setThemeChoice } from '../lib/theme'
 import { addNote, describe, isOurs, newId, pageFacts, shortName, type ElementEdit, type ElementInfo, type UiNote } from './shared'
 
@@ -55,7 +55,7 @@ const LABEL: Record<string, string> = {
 }
 
 const modeNow = (): Mode => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')
-const px = (v: string) => Math.round(parseFloat(v) || 0)
+const px = (v: string) => Math.round(Number.parseFloat(v) || 0)
 const asCss = (v: string) => (v.startsWith('--') ? `var(${v})` : v)
 function toHex(v: string): string {
   v = v.trim()
@@ -381,7 +381,7 @@ export default function UiEditor({ open, notes, onClose, onSaved }: {
                 <Choice label="Theme" value={modeNow()} options={[['light', 'Light'], ['dark', 'Dark']]} onPick={v => setThemeChoice(v as Mode)} />
                 {TOKENS.map(([token, label]) => (
                   <label key={token} className="flex items-center justify-between gap-3 py-1.5">
-                    <span className="min-w-0"><span className="block text-[13px]">{label}</span><span className="font-mono text-[11px] text-[#888]">{token}</span></span>
+                    <span className="min-w-0 text-[13px]">{label}<span className="block font-mono text-[11px] text-[#888]">{token}</span></span>
                     <input type="color" value={toHex(getComputedStyle(document.documentElement).getPropertyValue(token))} onChange={e => setToken(token, e.target.value)}
                            className="h-8 w-12 flex-none cursor-pointer rounded-md border border-black/15 bg-white p-0.5" />
                   </label>
@@ -469,11 +469,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Slider({ label, value, min, max, onChange, extra }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; extra?: ReactNode }) {
+  // The label names only the slider: `extra` (a button) and the value stay outside it
+  const id = useId()
   return (
-    <label className="mb-2 block">
-      <span className="mb-0.5 flex justify-between text-[12px] text-[#555]"><span>{label} {extra}</span><span className="text-[#111] tabular-nums">{value}px</span></span>
-      <input type="range" min={min} max={max} value={Math.min(max, Math.max(min, value))} onChange={e => onChange(Number(e.target.value))} className="w-full accent-[#2563eb]" />
-    </label>
+    <div className="mb-2">
+      <div className="mb-0.5 flex justify-between text-[12px] text-[#555]"><span><label htmlFor={id}>{label}</label> {extra}</span><span className="text-[#111] tabular-nums">{value}px</span></div>
+      <input id={id} type="range" min={min} max={max} value={Math.min(max, Math.max(min, value))} onChange={e => onChange(Number(e.target.value))} className="w-full accent-[#2563eb]" />
+    </div>
   )
 }
 

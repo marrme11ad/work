@@ -39,7 +39,7 @@ export default function DataImportTab() {
   const load = useCallback(async () => {
     try { setData(await api.get<ImportResponse>('/import/current')) } catch (e) { setErr(e as ApiError) }
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { void load() }, [load])
   useEffect(() => {
     if (status !== 'analysing' && status !== 'building') return
     const t = setInterval(load, 800)
@@ -60,12 +60,12 @@ export default function DataImportTab() {
   const cancel = () => act(() => api.post('/import/current/reject'))
   const accept = () => {
     if (data?.state?.report?.replaces_sample && !confirm('This replaces the sample company with your data. You can undo it for 14 days. Continue?')) return
-    act(() => api.post('/import/current/accept'), r => { setPreviewing(false); setDone(r.summary ? summaryText(r.summary) : 'Import accepted.'); refreshUser() })
+    void act(() => api.post('/import/current/accept'), r => { setPreviewing(false); setDone(r.summary ? summaryText(r.summary) : 'Import accepted.'); void refreshUser() })
   }
-  const preview = () => { setPreviewing(true); refreshUser(); go('dashboard') }
+  const preview = () => { setPreviewing(true); void refreshUser(); go('dashboard') }
   const undo = () => {
     if (!confirm('Put your data back as it was before the last import? This also discards any work done in the app since then.')) return
-    act(() => api.post('/import/undo'), () => { setDone('The last import was undone.'); refreshUser() })
+    void act(() => api.post('/import/undo'), () => { setDone('The last import was undone.'); void refreshUser() })
   }
   const sample = async () => {
     if (!confirm('Replace your current data with sample data?')) return

@@ -63,13 +63,13 @@ export default function BillingTab() {
     const terms = `${p.name}: ${price(p, interval)} per ${per(interval)} plus any tax. It renews automatically until you cancel.`
     if (!data.payments_connected) {
       if (confirm(`Record the ${terms} (Payments aren't connected, so nothing is charged.)`))
-        act(() => api.post('/billing/subscribe', { plan: p.id, interval }))
+        void act(() => api.post('/billing/subscribe', { plan: p.id, interval }))
     } else if (!data.active) {
       if (confirm(`Subscribe to ${terms}\n\nYou'll go to Stripe's secure checkout page, which shows the exact total including tax before you pay.`))
-        goToStripe('/billing/checkout', { plan: p.id, interval })
+        void goToStripe('/billing/checkout', { plan: p.id, interval })
     } else {
       // Stripe's confirmation page shows the prorated amount (upgrades) or the change date (downgrades) before anything happens
-      goToStripe('/billing/portal', { plan: p.id, interval })
+      void goToStripe('/billing/portal', { plan: p.id, interval })
     }
   }
 

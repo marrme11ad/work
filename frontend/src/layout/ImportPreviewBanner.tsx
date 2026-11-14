@@ -18,7 +18,7 @@ export default function ImportPreviewBanner() {
   useEffect(() => {
     if (!on) return
     api.get<{ state: { status: string } | null }>('/import/current')
-      .then(r => { if (r.state?.status !== 'report') { setPreviewing(false); refreshUser() } })
+      .then(r => { if (r.state?.status !== 'report') { setPreviewing(false); void refreshUser() } })
       .catch(() => undefined)
   }, [on, refreshUser])
   if (!on) return null
@@ -26,7 +26,7 @@ export default function ImportPreviewBanner() {
     setBusy(true)
     try { await api.post(path); setPreviewing(false); await refreshUser(); go('settings/import') } finally { setBusy(false) }
   }
-  const back = () => { setPreviewing(false); refreshUser(); go('settings/import') }
+  const back = () => { setPreviewing(false); void refreshUser(); go('settings/import') }
   return (
     <div className="demo-banner" role="region" aria-label="Import preview">
       <span><b>Preview of your import:</b> every page shows a read-only copy of your data with the import applied. Nothing has changed yet, and other people still see the current data.</span>

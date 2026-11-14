@@ -25,7 +25,10 @@ log = logging.getLogger("ai")
 MAX_SHEETS = 3
 SAMPLE_ROWS = 5
 MAX_VALUE = 40
-EMAIL = re.compile(r"[^\s@<>,;]+@[^\s@<>,;]+")
+# A run of characters that can be part of an email address, and the "@domain" after it when there is one. That part
+# is optional so the pattern can never fail halfway through a run: with a required "@", a long value without one
+# was rescanned from every position (quadratic time). _drop_email removes only the runs that have it.
+EMAIL = re.compile(r"[^\s@<>,;]+(@[^\s@<>,;]+)?")
 PHONE = re.compile(
     r"(?<![\w.-])(?:\+\d[\d\s().\-]{6,}\d|\(?\d{2,4}\)?[\s.-]\d{3,4}[\s.-]\d{3,4}|\d{10})(?![\w.-])"
 )  # +1 555 123 4567, (555) 123-4567, 555-123-4567, 5551234567
@@ -60,9 +63,13 @@ def available() -> bool:
     return bool(credentials.get("ANTHROPIC_API_KEY"))
 
 
+def _drop_email(match: re.Match) -> str:
+    return "" if match[1] else match[0]
+
+
 def redact(value: str) -> str:
     """A sample value as it may leave the server: no email address, no phone number, short."""
-    value = EMAIL.sub("", value)
+    value = EMAIL.sub(_drop_email, value)
     value = PHONE.sub("", value)
     return value.strip()[:MAX_VALUE]
 

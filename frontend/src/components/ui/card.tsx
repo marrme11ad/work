@@ -10,8 +10,8 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
   return <div className={cn('mb-4 flex items-start justify-between gap-3', className)} {...props} />
 }
 
-export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('m-0 flex items-center gap-2 text-[15px] font-semibold tracking-tight', className)} {...props} />
+export function CardTitle({ className, children, ...props }: HTMLAttributes<HTMLHeadingElement>) {
+  return <h2 className={cn('m-0 flex items-center gap-2 text-[15px] font-semibold tracking-tight', className)} {...props}>{children}</h2>
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
