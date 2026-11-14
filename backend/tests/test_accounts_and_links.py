@@ -9,10 +9,12 @@ import contextlib
 import io
 import json
 import sqlite3
+import ssl
 import threading
 import unittest
 import uuid
 from datetime import timedelta
+from email.message import EmailMessage
 from unittest import mock
 from urllib.parse import quote
 
@@ -21,7 +23,7 @@ from app.accounts import privacy_cli, users
 from app.config import site
 from app.database import DATA_DIR, connect, org_db_path, org_files
 from app.notifications import mailer
-from app.security import log_safety, rate_limiting
+from app.security import credentials, log_safety, rate_limiting
 from app.signals import monitor
 from tests.support import (
     OTHER_PASSWORD,
@@ -480,6 +482,30 @@ class EmailStorageTest(unittest.TestCase):
         ):
             mailer.send("ada@example.com", "Subject", "Text", reason="Test.")
         self.assertNotIn("ada@example.com", "".join(logged.output))
+
+    def test_the_password_and_the_email_only_travel_encrypted_to_a_verified_mail_server(self):
+        # Port 465 is encrypted from the first byte. Other ports start in the clear, so STARTTLS has to come first.
+        cases = {
+            587: ("SMTP", ["starttls", "login", "send_message"]),
+            mailer.IMPLICIT_TLS_PORT: ("SMTP_SSL", ["login", "send_message"]),
+        }
+        for port, (used, steps) in cases.items():
+            with (
+                self.subTest(port=port),
+                mock.patch.object(mailer, "SMTP_PORT", port),
+                mock.patch.object(mailer, "SMTP_USER", "mailer@example.com"),
+                mock.patch.object(mailer.credentials, "get", return_value=credentials.Secret("smtp-password")),
+                mock.patch.multiple(mailer.smtplib, SMTP=mock.DEFAULT, SMTP_SSL=mock.DEFAULT) as servers,
+            ):
+                for server in servers.values():
+                    server.return_value.__enter__.return_value = server.return_value  # as in smtplib
+                mailer._deliver(EmailMessage())
+                connection = servers[used].return_value
+                self.assertEqual([name for name, server in servers.items() if server.called], [used])
+                self.assertEqual([name for name, *_ in connection.mock_calls if not name.startswith("__")], steps)
+                encrypts = connection.starttls if port != mailer.IMPLICIT_TLS_PORT else servers[used]
+                tls = encrypts.call_args.kwargs["context"]
+                self.assertEqual((tls.verify_mode, tls.check_hostname), (ssl.CERT_REQUIRED, True))
 
 
 # One fixed statement per table, like everywhere else in the project: no SQL text is assembled

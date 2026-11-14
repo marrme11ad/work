@@ -92,15 +92,19 @@ def _deliver(message: EmailMessage) -> None:
     """Hand the message to the configured mail server over an encrypted, verified connection."""
     tls = ssl.create_default_context()
     if SMTP_PORT == IMPLICIT_TLS_PORT:
-        server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS, context=tls)
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS, context=tls) as server:
+            _log_in_and_send(server, message)
     else:
-        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS)
-    with server:
-        if SMTP_PORT != IMPLICIT_TLS_PORT:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as server:
             server.starttls(context=tls)  # fails, instead of sending in the clear, if the server can't encrypt
-        if SMTP_USER:
-            server.login(SMTP_USER, credentials.get("SMTP_PASSWORD").reveal())
-        server.send_message(message)
+            _log_in_and_send(server, message)
+
+
+def _log_in_and_send(server: smtplib.SMTP, message: EmailMessage) -> None:
+    """Only called once the connection is encrypted, so the password never travels in the clear."""
+    if SMTP_USER:
+        server.login(SMTP_USER, credentials.get("SMTP_PASSWORD").reveal())
+    server.send_message(message)
 
 
 def send(
