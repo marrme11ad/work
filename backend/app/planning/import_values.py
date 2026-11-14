@@ -4,6 +4,7 @@
 import re
 from collections import Counter
 from datetime import date, timedelta
+from typing import NamedTuple
 
 DAY_FIRST, MONTH_FIRST, YEAR_FIRST = "dmy", "mdy", "ymd"
 
@@ -103,24 +104,33 @@ def _make(y: int, m: int, d: int) -> date:
         raise ValueError("not a real date") from None
 
 
-def date_parts(text: str):
-    """What kind of date this is. ('fixed', date) when only one reading is possible, ('numeric', a, b, year)
-    for 11/02/2026, where the order of day and month is not part of the text. None if it is not a date."""
+class NumericDate(NamedTuple):
+    """A date written like 11/02/2026: `a` and `b` are its first two numbers, one the day and the other the month,
+    and which is which is not part of the text."""
+
+    a: int
+    b: int
+    year: int
+
+
+def date_parts(text: str) -> date | NumericDate | None:
+    """What kind of date this is: the date itself when only one reading is possible, a NumericDate for
+    11/02/2026, or None if it is not a date."""
     t = text.strip()
     if m := _YEAR_FIRST.match(t):
-        return ("fixed", _make(int(m[1]), int(m[2]), int(m[3])))
+        return _make(int(m[1]), int(m[2]), int(m[3]))
     if m := _COMPACT.match(t):
-        return ("fixed", _make(int(m[1]), int(m[2]), int(m[3])))
+        return _make(int(m[1]), int(m[2]), int(m[3]))
     if m := _NUMERIC.match(t):
-        return ("numeric", int(m[1]), int(m[2]), _year(m[3]))
+        return NumericDate(int(m[1]), int(m[2]), _year(m[3]))
     if (m := _DAY_MONTH_NAME.match(t)) and m[2].lower() in MONTHS:
-        return ("fixed", _make(_year(m[3]), MONTHS[m[2].lower()], int(m[1])))
+        return _make(_year(m[3]), MONTHS[m[2].lower()], int(m[1]))
     if (m := _MONTH_NAME_DAY.match(t)) and m[1].lower() in MONTHS:
-        return ("fixed", _make(_year(m[3]), MONTHS[m[1].lower()], int(m[2])))
+        return _make(_year(m[3]), MONTHS[m[1].lower()], int(m[2]))
     if m := _SERIAL.match(t):  # a date number from Excel
         serial = int(m[1])
         if 20000 <= serial <= 80000:
-            return ("fixed", date(1899, 12, 30) + timedelta(days=serial))
+            return date(1899, 12, 30) + timedelta(days=serial)
     return None
 
 
@@ -132,9 +142,9 @@ def parse_date(text: str, order: str | None) -> date:
         raise ValueError(f"'{text.strip()}' is not a real date") from None
     if parts is None:
         raise ValueError(f"'{text.strip()}' is not a date")
-    if parts[0] == "fixed":
-        return parts[1]
-    _, a, b, y = parts
+    if isinstance(parts, date):
+        return parts
+    a, b, y = parts
     if order == DAY_FIRST:
         return _make(y, b, a)
     if order == MONTH_FIRST:
@@ -165,10 +175,10 @@ def detect_dates(values: list[str]) -> dict | None:
             continue
         if parts is None:
             continue
-        if parts[0] == "fixed":
+        if isinstance(parts, date):
             fixed += 1
             continue
-        _, a, b, _y = parts
+        a, b, _y = parts
         if a > 12 >= b:
             day_first += 1
         elif b > 12 >= a:

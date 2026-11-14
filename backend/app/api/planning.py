@@ -19,6 +19,9 @@ buyers = [Depends(require("admin", "buyer"))]
 receivers = [Depends(require("admin", "warehouse", "buyer"))]
 
 PO_STATUSES = ("draft", "ordered", "received", "cancelled")
+# Longest periods a forecast chart may ask for: days of sales history before today, and days of forecast after it
+MAX_HISTORY_DAYS = 730
+MAX_HORIZON_DAYS = 90
 # An optional location filter: a row ID in the query string, or nothing for all locations
 LocationFilter = Annotated[int | None, Query(ge=1, le=2_147_483_647)]
 
@@ -151,9 +154,13 @@ SALES_HISTORY_SQL = """
 def product_forecast(
     product_id: RowId,
     location_id: LocationFilter = None,
-    history_days: Annotated[int, Query(ge=1, le=730)] = 120,
-    horizon: Annotated[int, Query(ge=1, le=90)] = 60,
+    history_days: Annotated[int, Query(ge=1, le=MAX_HISTORY_DAYS)] = 120,
+    horizon: Annotated[int, Query(ge=1, le=MAX_HORIZON_DAYS)] = 60,
 ):
+    # FastAPI already refuses longer periods in a request. Capping them here as well keeps the loops below short
+    # however this function is called.
+    history_days = min(history_days, MAX_HISTORY_DAYS)
+    horizon = min(horizon, MAX_HORIZON_DAYS)
     fc = forecasting.forecasts().get(product_id)
     if not fc:
         raise HTTPException(404, "Product not found")

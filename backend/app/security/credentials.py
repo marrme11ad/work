@@ -154,7 +154,7 @@ def _file_state(path: Path) -> tuple:
     try:
         status = path.stat()
     except OSError:
-        return (str(path), None)
+        return (str(path), None, None, None)  # no file, so no time, size or file ID
     return (str(path), status.st_mtime_ns, status.st_size, status.st_ino)
 
 
