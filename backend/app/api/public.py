@@ -10,7 +10,6 @@ Because anyone on the internet can call these:
 """
 
 import json
-import re
 from urllib.parse import unquote
 
 from fastapi import APIRouter, HTTPException, Request
@@ -155,7 +154,8 @@ def email_preferences(body: LinkToken, request: Request):
     """What the unsubscribe page shows. Nothing changes until the person presses a button there."""
     user = _user_for_unsubscribe_token(body.token, request)
     # Only the first letter and the domain are shown: enough for the owner to recognise the address
-    masked = re.sub(r"(^.).*(@.*$)", rf"\g<1>{HIDDEN_PART}\g<2>", user["email"])
+    name, at, domain = user["email"].rpartition("@")
+    masked = f"{name[:1]}{HIDDEN_PART}{at}{domain}" if name else HIDDEN_PART
     return {"email": masked, "subscribed": bool(user["email_alerts"])}
 
 

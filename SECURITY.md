@@ -92,7 +92,7 @@ Optional scanners (install them in a separate environment, not in the project):
 pip install bandit pip-audit ruff
 bandit -r backend/app -c backend/pyproject.toml   # security scan of the Python code: expect "No issues identified"
 ruff check backend/app backend/tests    # likely mistakes and style
-pip-audit -r backend/requirements.txt   # known vulnerabilities in Python dependencies
+pip-audit -r backend/requirements.txt --disable-pip   # known vulnerabilities in Python dependencies
 cd frontend && npm audit                # known vulnerabilities in JavaScript dependencies
 ```
 

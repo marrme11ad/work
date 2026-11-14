@@ -220,7 +220,8 @@ export default function Signals({ onChange }: { onChange: () => void }) {
     if (wasRunning.current) { wasRunning.current = false; onChangeRef.current() }
   }, [running, reload])
 
-  const places = useMemo(() => [...new Set((data?.signals ?? []).map(s => s.place))].sort(), [data])
+  const places = useMemo(
+    () => [...new Set((data?.signals ?? []).map(s => s.place))].sort((a, b) => a.localeCompare(b)), [data])
   const shown = useMemo(() => (data?.signals ?? []).filter(s =>
     (kind === 'all' || s.kind === kind) && (place === 'all' || s.place === place)), [data, kind, place])
 

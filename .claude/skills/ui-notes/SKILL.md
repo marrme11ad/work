@@ -62,13 +62,14 @@ Unless one is already running in this chat, start a background watch with the Mo
 re-arm it when it expires while the user is still working on the UI):
 
 ```
-python3 -I frontend/dev/watch_ui_notes.py frontend/ui-notes.json
+python3 -I frontend/dev/watch_ui_notes.py
 ```
 
-On Windows, where `python3` may not exist, use `py -3 -I ...` or `python -I ...` instead. It prints one line per new
-open note with `"send": true`. When one arrives, apply that note at once (steps 3-6
-below, for that note only) and reply briefly with what changed. Also make sure the `frontend-live` preview is
-running (port 8000 for the built app, or `frontend-live` on 5173), since the tool only appears locally.
+On Windows, where `python3` may not exist, use `py -3 -I ...` or `python -I ...` instead. It takes no arguments
+(it always reads `frontend/ui-notes.json`) and prints one line per new open note with `"send": true`. When one
+arrives, apply that note at once (steps 3-6 below, for that note only) and reply briefly with what changed. Also
+make sure the `frontend-live` preview is running (port 8000 for the built app, or `frontend-live` on 5173), since
+the tool only appears locally.
 
 ## Steps
 

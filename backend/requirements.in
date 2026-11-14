@@ -1,0 +1,13 @@
+# The packages the application uses directly (audited: see THIRD_PARTY_NOTICES.md), pinned to the versions tested.
+#
+# Change them here, never in requirements.txt. requirements.txt is made from this file: every package these need,
+# each pinned to one version with the hashes of its files, for Windows, macOS and Linux. After any change here,
+# make it again (from the backend folder; uv can be installed in any environment, not necessarily the project's):
+#
+#   pip install uv
+#   uv pip compile --universal --generate-hashes --python-version 3.11 requirements.in -o requirements.txt
+anthropic==2.3.0
+defusedxml==0.7.1
+fastapi==0.143.2
+uvicorn[standard]==0.54.0
+openpyxl==3.1.5

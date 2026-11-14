@@ -147,7 +147,7 @@ Settings come from three places. Keep them apart: only the third may hold anythi
 | Public address (an `https://` address turns on secure cookies and HSTS) | `PUBLIC_URL` |
 | Email server | `SMTP_HOST`, `SMTP_PORT` (587, or 465 for implicit TLS), `SMTP_USER`, `MAIL_FROM`. **Required on a real site:** sign-up, invitations and password resets all depend on email, and answer "503" until it is set. Only while `PUBLIC_URL` is a `localhost` address are emails saved to `backend/data/outbox/*.eml` instead (they contain sign-in links, so a real site never writes them to disk). |
 | Daily digest time | `DIGEST_HOUR` (default 7, server local time). Set `SCM_DISABLE_SCHEDULER=1` to turn background jobs off. |
-| Analytics | `PLAUSIBLE_DOMAIN`. Page visits are counted only after a visitor opts in. No outside script is loaded: our own code sends the page's name to `analytics.events_url` from `site_config.json`. |
+| Analytics | `PLAUSIBLE_DOMAIN`. Page visits are counted only after a visitor opts in. No outside script is loaded: our own code sends the page's name to `analytics.events_url` from `site_config.json`. The browser only sends it to an `https://` address on Plausible's host (`plausible.io`); for a self-hosted Plausible, also add its host to `PROVIDER_HOSTS` in `frontend/src/utils/analytics.ts`. |
 | Stripe prices | `STRIPE_PRICE_<PLAN>_<INTERVAL>` (for example `STRIPE_PRICE_GROWTH_YEARLY`), or `stripe_price_monthly` / `stripe_price_yearly` in `site_config.json`. |
 | Market & location signals | Checks every `SIGNALS_INTERVAL_MIN` minutes (default 60). Set `SCM_DISABLE_SIGNALS=1` to turn them off. |
 | AI news analysis | `SIGNALS_AI_DAILY_LIMIT` caps calls a day (default 40). `SIGNALS_AI_MODEL` sets the model (default `claude-opus-5-5`). Only public headlines and place names are sent. |
@@ -198,7 +198,8 @@ scripts/
   find_python.mjs          finds backend/.venv's Python (bin/ or Scripts\), and a Python 3.11+ to create it with
 backend/
   site_config.json         business details, prices, policy versions (no secrets)
-  requirements.txt         Python dependencies, pinned
+  requirements.in          the Python packages the backend uses directly, pinned: change dependencies here
+  requirements.txt         made from requirements.in: every package needed, pinned, with the hashes of its files
   pyproject.toml           settings for the optional formatter, linter and security scanner
   app/
     main.py                entry point: switches on the protections, the API routers and the frontend files
