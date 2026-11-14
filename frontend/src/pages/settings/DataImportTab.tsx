@@ -96,7 +96,7 @@ export default function DataImportTab() {
             <label htmlFor="import-files">Files (.csv or .xlsx)</label>
             <input id="import-files" type="file" multiple accept=".csv,.xlsx" onChange={e => setFiles([...(e.target.files ?? [])])} />
           </div>
-          {files.length > 0 && <p className="hint">{files.map(f => f.name).join(', ')}</p>}
+          <p className="hint">{files.length > 0 ? files.map(f => f.name).join(', ') : 'Click Choose Files and pick one or more files, then upload them.'}</p>
           <div className="toolbar">
             <button className="btn primary" disabled={!files.length || busy} onClick={upload}>{busy ? <>Uploading&hellip;</> : 'Upload and check the files'}</button>
             <button className="btn" onClick={sample}>Load sample data instead</button>
