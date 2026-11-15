@@ -14,6 +14,7 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:mobile": "npm --prefix frontend run dev:mobile",
     "build": "npm --prefix frontend run build",
+    "build:web": "npm --prefix frontend ci && npm --prefix frontend run build:web",
     "test": "node scripts/run_python.mjs -m unittest",
     "lint": "npm --prefix frontend run lint",
     "check": "npm test && npm run lint && npm run build",

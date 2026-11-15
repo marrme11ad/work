@@ -1,0 +1,11 @@
+// Cloudflare deploy settings: serves the website build (npm run build:web -> frontend/dist).
+// The mobile build is not deployed. "name" must match the Worker's name in the Cloudflare dashboard.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "work",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./frontend/dist",
+    "not_found_handling": "single-page-application"
+  }
+}
