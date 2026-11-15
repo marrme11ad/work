@@ -254,7 +254,8 @@
   a.link-card:hover { box-shadow: var(--shadow-md); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
 
   /* ---------- Tables */
-  .table-wrap { overflow-x: auto; }
+  /* position: relative keeps visually hidden labels inside cells from widening the whole page */
+  .table-wrap { overflow-x: auto; position: relative; }
   .card.table-wrap { padding: 0; }
   .card.table-wrap > h2 { padding: 18px 20px 0; }
   /* Everything in a table card lines up with its heading: the text under it and the table's outer columns */
@@ -710,7 +711,9 @@
   .preview-tabs button:hover { color: var(--text); background: var(--surface-2); }
   .preview-tabs button.active { color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
   .sample-tag { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-  .preview-body { padding: 16px 16px 12px; min-height: 340px; display: flex; flex-direction: column; gap: 12px; }
+  .preview-stack { display: grid; }
+  .preview-body { grid-area: 1 / 1; min-width: 0; padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .preview-body:not([data-active="true"]) { visibility: hidden; }
   .preview-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--grid); border-radius: 8px; }
   .preview-kpis > div { padding: 10px 12px; }
   .preview-kpis > div + div { border-left: 1px solid var(--grid); }
@@ -722,6 +725,7 @@
   .preview-callout svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
   .preview-table td, .preview-table th { padding: 10px 8px; }
   .preview-table .score-bar { width: 60px; }
+  .preview-body .table-wrap { min-width: 0; }
 
   /* Sources */
   .sources { max-width: var(--wrap); margin: 0 auto; padding: 32px 24px 0; }
@@ -847,6 +851,10 @@
     .feature.wide { grid-column: auto; }
     .preview-kpis { grid-template-columns: 1fr 1fr; }
     .preview-kpis > div:last-child { display: none; }
+    .preview-body { padding: 12px 10px 10px; }
+    .preview-table { font-size: 12.5px; }
+    .preview-table td, .preview-table th { padding: 8px 5px; white-space: normal; }
+    .preview-table .score-bar { display: none; }
     .calc-inputs, .calc-result { padding: 20px; }
     .calc-math { grid-template-columns: 1fr; }
     .cta-band { padding: 44px 18px; border-radius: 12px; }

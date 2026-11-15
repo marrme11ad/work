@@ -181,18 +181,20 @@ function StatusLine({ data, onRefresh }: { data: SignalsOverview; onRefresh: () 
             <ul>{data.last_run.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
           </div>
         )}
-        <table>
-          <thead><tr><th>Source</th><th>Last success</th><th>Last problem</th></tr></thead>
-          <tbody>
-            {data.sources.map(src => (
-              <tr key={src.id}>
-                <td>{src.name}</td>
-                <td>{src.ok_at ? ago(src.ok_at) : DASH}</td>
-                <td>{src.error_at && (!src.ok_at || src.error_at > src.ok_at) ? <>{ago(src.error_at)}: <span className="muted">{src.error}</span></> : DASH}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Source</th><th>Last success</th><th>Last problem</th></tr></thead>
+            <tbody>
+              {data.sources.map(src => (
+                <tr key={src.id}>
+                  <td>{src.name}</td>
+                  <td>{src.ok_at ? ago(src.ok_at) : DASH}</td>
+                  <td>{src.error_at && (!src.ok_at || src.error_at > src.ok_at) ? <>{ago(src.error_at)}: <span className="muted">{src.error}</span></> : DASH}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {!data.ai.enabled && <p className="hint">To turn on AI news analysis, which reads the headlines behind medium and high news signals, set ANTHROPIC_API_KEY on the server. Only public headlines and the place names they were found for are sent.</p>}
       </details>
     </div>

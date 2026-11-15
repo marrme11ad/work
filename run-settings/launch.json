@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "web-app",
+      "name": "website-built",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -11,7 +11,7 @@
       "port": 8000
     },
     {
-      "name": "supply-chain-ai",
+      "name": "website-backend-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -20,7 +20,7 @@
       "port": 8000
     },
     {
-      "name": "frontend-live",
+      "name": "website-frontend-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -29,7 +29,7 @@
       "port": 5173
     },
     {
-      "name": "mobile-app",
+      "name": "phone-app-built",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
@@ -38,7 +38,7 @@
       "port": 8001
     },
     {
-      "name": "mobile-live",
+      "name": "phone-app-frontend-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
