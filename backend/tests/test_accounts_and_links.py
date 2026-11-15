@@ -423,7 +423,8 @@ class OperatorToolTest(unittest.TestCase):
     def test_a_person_is_erased_everywhere_and_a_sole_members_organization_goes_too(self):
         sign_up("ada@example.com")
         admin = sign_up("first@example.com", company="Other Company")
-        post("/api/users/invite", dict(email="ada@example.com", role="manager"), cookies=admin)  # also waiting elsewhere
+        # also waiting elsewhere
+        post("/api/users/invite", dict(email="ada@example.com", role="manager"), cookies=admin)
         self.run_tool(privacy_cli.delete_user, "ada@example.com", ask=lambda prompt: " Ada@Example.com ")
         self.assertEqual(users.many("SELECT id FROM users WHERE email='ada@example.com'"), [])
         self.assertEqual([org["name"] for org in users.many("SELECT name FROM organizations")], ["Other Company"])
