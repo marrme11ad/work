@@ -5,7 +5,7 @@ import unittest
 
 from app.accounts import users
 from app.planning import import_session  # noqa: F401  (the import undo replaces the organization's file)
-from tests.support import OWN_PAGE, PASSWORD, call, emails_to, emailed_token, fresh_state, settle, sign_up
+from tests.support import OWN_PAGE, PASSWORD, call, emailed_token, emails_to, fresh_state, settle, sign_up
 
 
 def api(method, path, cookies, body=None):
@@ -20,7 +20,11 @@ def add_member(admin, email, role):
         "/api/auth/accept-invite",
         headers=OWN_PAGE,
         json_body=dict(
-            token=emailed_token(email, "invite"), name=role.title(), password=PASSWORD, accept_terms=True, confirm_age=True
+            token=emailed_token(email, "invite"),
+            name=role.title(),
+            password=PASSWORD,
+            accept_terms=True,
+            confirm_age=True,
         ),
     )
     assert accepted.status == 200, accepted.body
@@ -45,7 +49,9 @@ class ReportsTest(unittest.TestCase):
             self.assertEqual(api("GET", path, self.employee).status, 200, path)
         stock = f"/api/inventory/{self.stock['product_id']}/{self.stock['location_id']}"
         self.assertEqual(api("PUT", stock, self.employee, {"on_hand": 1}).status, 403)
-        self.assertEqual(api("PATCH", f"/api/products/{self.stock['product_id']}", self.employee, {"price": 1}).status, 403)
+        self.assertEqual(
+            api("PATCH", f"/api/products/{self.stock['product_id']}", self.employee, {"price": 1}).status, 403
+        )
         self.assertEqual(api("PUT", stock, self.manager, {"on_hand": 7}).status, 200)
 
     def test_an_employee_sees_only_their_own_messages_and_a_manager_sees_all(self):
@@ -65,14 +71,20 @@ class ReportsTest(unittest.TestCase):
         applied = api("POST", f"/api/reports/{sent['id']}/apply", self.manager, {"reply": "Thanks"})
         self.assertEqual(applied.status, 200, applied.body)
         self.assertEqual(applied.json()["status"], "applied")
-        now = [r for r in api("GET", "/api/inventory", self.admin).json() if r["product_id"] == self.stock["product_id"]]
+        now = [
+            r for r in api("GET", "/api/inventory", self.admin).json() if r["product_id"] == self.stock["product_id"]
+        ]
         self.assertEqual(next(r["on_hand"] for r in now if r["location_id"] == self.stock["location_id"]), 3)
         self.assertEqual(api("POST", f"/api/reports/{sent['id']}/apply", self.admin, {}).status, 409)
-        self.assertEqual(api("POST", f"/api/reports/{sent['id']}/close", self.admin, {"outcome": "resolved"}).status, 409)
+        self.assertEqual(
+            api("POST", f"/api/reports/{sent['id']}/close", self.admin, {"outcome": "resolved"}).status, 409
+        )
 
     def test_closing_and_checking_the_input(self):
         sent = self.send().json()
-        closed = api("POST", f"/api/reports/{sent['id']}/close", self.manager, {"outcome": "rejected", "reply": "Not ours"})
+        closed = api(
+            "POST", f"/api/reports/{sent['id']}/close", self.manager, {"outcome": "rejected", "reply": "Not ours"}
+        )
         self.assertEqual(closed.json()["status"], "rejected")
         mine = api("GET", "/api/reports?status=closed", self.employee).json()
         self.assertEqual(mine[0]["reply"], "Not ours")
@@ -93,11 +105,17 @@ class ReportsTest(unittest.TestCase):
         self.assertEqual(len([e for e in emails_to("manager@example.com") if "reported" in e.get("subject", "")]), 0)
 
     def test_a_manager_invites_only_employees_and_removes_only_employees(self):
-        self.assertEqual(api("POST", "/api/users/invite", self.manager, dict(email="x@example.com", role="manager")).status, 403)
-        self.assertEqual(api("POST", "/api/users/invite", self.manager, dict(email="x@example.com", role="employee")).status, 200)
+        self.assertEqual(
+            api("POST", "/api/users/invite", self.manager, dict(email="x@example.com", role="manager")).status, 403
+        )
+        self.assertEqual(
+            api("POST", "/api/users/invite", self.manager, dict(email="x@example.com", role="employee")).status, 200
+        )
         rows = {u["email"]: u["id"] for u in api("GET", "/api/users", self.manager).json()}
         self.assertEqual(api("DELETE", f"/api/users/{rows['admin@example.com']}", self.manager).status, 409)
-        self.assertEqual(api("PATCH", f"/api/users/{rows['employee@example.com']}", self.manager, {"role": "manager"}).status, 403)
+        self.assertEqual(
+            api("PATCH", f"/api/users/{rows['employee@example.com']}", self.manager, {"role": "manager"}).status, 403
+        )
         self.assertEqual(api("GET", "/api/users", self.employee).status, 403)
         self.assertEqual(api("DELETE", f"/api/users/{rows['employee@example.com']}", self.manager).status, 200)
         self.assertEqual(api("GET", "/api/billing", self.manager).status, 403)

@@ -97,20 +97,6 @@ def write_stock(c, product_id: int, location_id: int, on_hand: int) -> None:
     )
 
 
-def write_stock(c, product_id: int, location_id: int, on_hand: int) -> None:
-    """Set the quantity on hand inside the caller's transaction. Raises LookupError(message) if the product or
-    location doesn't exist. Used by the stock edit below and by applying an employee's report."""
-    if not row(c, "SELECT id FROM products WHERE id=?", (product_id,)):
-        raise LookupError("Product not found")
-    if not row(c, "SELECT id FROM locations WHERE id=?", (location_id,)):
-        raise LookupError("Location not found")
-    c.execute(
-        "INSERT INTO inventory (product_id, location_id, on_hand) VALUES (?, ?, ?) "
-        "ON CONFLICT(product_id, location_id) DO UPDATE SET on_hand=excluded.on_hand",
-        (product_id, location_id, on_hand),
-    )
-
-
 @router.put("/inventory/{product_id}/{location_id}", dependencies=editors)
 def set_stock(product_id: RowId, location_id: RowId, body: StockEdit):
     """Correct the quantity on hand after a stock count."""
