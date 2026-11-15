@@ -8,14 +8,30 @@ const AXIS = { fill: 'var(--muted)', fontSize: 11 }
 const TIP = { borderRadius: 8, border: '1px solid var(--border)', fontSize: 12 }
 
 /** A deterministic demand series that looks like real sales: a weekday pattern, slow growth and day-to-day noise. */
-const WEEKDAY = [0.82, 0.9, 0.95, 1.0, 1.18, 1.32, 0.83]
-function demand(n: number, base = 40) {
-  let seed = 7
-  const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5 }
-  return Array.from({ length: n }, (_, i) => (base + i * 0.1) * WEEKDAY[i % 7] * (1 + noise() * 0.22))
+const WEEKDAY = [0.9, 0.94, 0.97, 1.0, 1.1, 1.18, 0.91]
+/** A small seeded generator with good mixing, so the noise has no visible pattern. */
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
-/** The same weekday pattern without noise: what a forecast looks like. */
-function expected(i: number, base = 40) { return (base + i * 0.1) * WEEKDAY[i % 7] }
+/** The level of demand: slow growth plus a gentle monthly swell. */
+const level = (i: number, base = 40) => base + i * 0.12 + 3.5 * Math.sin(i / 9)
+/** Past sales: the level, the weekday pattern, a persistent random drift and daily noise, with the odd promotion. */
+function demand(n: number) {
+  const rnd = random(20260901)
+  let drift = 0
+  return Array.from({ length: n }, (_, i) => {
+    drift = drift * 0.8 + (rnd() - 0.5) * 5
+    const spike = rnd() < 0.05 ? 1.25 + rnd() * 0.2 : 1
+    return Math.max(8, level(i) * WEEKDAY[i % 7] * spike + drift + (rnd() - 0.5) * 9)
+  })
+}
+/** What a forecast looks like: the weekday pattern on the smoothed level, without the noise. */
+function expected(i: number) { return level(i) * WEEKDAY[i % 7] }
 
 const START = new Date(2026, 8, 1)
 const label = (i: number) => {
@@ -28,7 +44,7 @@ export function ForecastChart({ height = 220 }: { height?: number }) {
   const past = 56, ahead = 28
   const series = demand(past + ahead)
   const data = series.map((v, i) => {
-    const spread = 6 + Math.max(0, i - past + 1) * 0.3
+    const spread = 7 + Math.sqrt(Math.max(0, i - past + 1)) * 2.6
     return i < past
       ? { day: label(i), actual: Math.round(v), forecast: i === past - 1 ? Math.round(v) : undefined }
       : { day: label(i), forecast: Math.round(expected(i)), band: [Math.round(expected(i) - spread), Math.round(expected(i) + spread)] }
