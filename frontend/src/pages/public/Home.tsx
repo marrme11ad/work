@@ -259,9 +259,9 @@ export default function Home() {
             <p>News spikes, severe weather, holidays, exchange rates and fuel prices come with a suggested change to demand or lead time. Nothing changes until a manager applies it.</p>
             <table className="mini-table">
               <tbody>
-                <tr><td><span className="sev high" />Storm warning</td><td>Demand +15%</td></tr>
-                <tr><td><span className="sev medium" />Lunar New Year</td><td>Lead time +10 d</td></tr>
-                <tr><td><span className="sev low" />Public holiday</td><td>No change</td></tr>
+                <tr><th scope="row"><span className="sev high" />Storm warning</th><td>Demand +15%</td></tr>
+                <tr><th scope="row"><span className="sev medium" />Lunar New Year</th><td>Lead time +10 d</td></tr>
+                <tr><th scope="row"><span className="sev low" />Public holiday</th><td>No change</td></tr>
               </tbody>
             </table>
           </article>

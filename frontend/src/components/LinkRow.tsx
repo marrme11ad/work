@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 export function LinkRow({ href, children }: { href: string; children: ReactNode }) {
   return (
     <tr className="clickable" onClick={e => {
-      if ((e.target as HTMLElement).closest('a, button, input, select')) return
+      // controls in the row do their own thing, and so does a click anywhere in a form (StockCell's quantity box)
+      if ((e.target as HTMLElement).closest('a, button, input, select, form')) return
       window.location.hash = href.replace(/^#/, '')
     }}>{children}</tr>
   )

@@ -1,7 +1,7 @@
 // "On hand" in the inventory table, editable in place after a stock count: click the number (or the pencil),
 // type the counted quantity, press Enter to save or Esc to cancel.
 import { Check, Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 
 export default function StockCell({ productId, locationId, value, canEdit, onSaved }: {
@@ -11,6 +11,9 @@ export default function StockCell({ productId, locationId, value, canEdit, onSav
   const [draft, setDraft] = useState(String(value))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  // The button that opened the box is gone, so the cursor moves into the box (only when someone opens it)
+  useEffect(() => { if (editing) input.current?.focus() }, [editing])
 
   if (!canEdit) return <>{value.toLocaleString()}</>
   if (!editing) {
@@ -30,13 +33,15 @@ export default function StockCell({ productId, locationId, value, canEdit, onSav
     catch (e) { setErr((e as Error).message) }
     finally { setBusy(false) }
   }
+  // A form, so Enter saves. The table row doesn't open the product for clicks inside a form (LinkRow).
+  // noValidate: the message below explains a wrong number instead of the browser's own bubble.
   return (
-    <span className="stock-editing" onClick={e => e.stopPropagation()}>
-      <input type="number" min={0} step={1} value={draft} autoFocus aria-label="Quantity on hand" disabled={busy}
+    <form className="stock-editing" noValidate onSubmit={e => { e.preventDefault(); void save() }}>
+      <input ref={input} type="number" min={0} step={1} value={draft} aria-label="Quantity on hand" disabled={busy}
              onChange={e => setDraft(e.target.value)}
-             onKeyDown={e => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') setEditing(false) }} />
-      <button type="button" className="btn small primary" aria-label="Save" disabled={busy} onClick={() => void save()}><Check aria-hidden="true" /></button>
+             onKeyDown={e => { if (e.key === 'Escape') setEditing(false) }} />
+      <button type="submit" className="btn small primary" aria-label="Save" disabled={busy}><Check aria-hidden="true" /></button>
       {err && <span className="error small" role="alert">{err}</span>}
-    </span>
+    </form>
   )
 }
