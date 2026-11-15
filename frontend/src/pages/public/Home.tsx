@@ -38,6 +38,10 @@ const SAMPLE_SUPPLIERS = [
 
 function ProductPreview() {
   const [tab, setTab] = useState<PreviewTab>('forecast')
+  const panel = (id: PreviewTab) => ({
+    className: 'preview-body', role: 'tabpanel', id: `preview-${id}`, 'aria-labelledby': `preview-tab-${id}`,
+    'aria-hidden': tab !== id, inert: tab !== id, 'data-active': tab === id,
+  })
   return (
     <div className="preview-window">
       <div className="preview-bar">
@@ -52,8 +56,10 @@ function ProductPreview() {
         <span className="sample-tag">Sample data</span>
       </div>
 
-      <div className="preview-body" role="tabpanel" id={`preview-${tab}`} aria-labelledby={`preview-tab-${tab}`}>
-        {tab === 'forecast' && <>
+      {/* All three panels share one grid cell and only the active one is shown, so the window is always as tall as the
+          tallest panel and does not jump when the tab changes. */}
+      <div className="preview-stack">
+        <div {...panel('forecast')}>
           <div className="preview-kpis">
             <div><span>Next 30 days</span><b>1,486 units</b></div>
             <div><span>WAPE</span><b>14.2%</b></div>
@@ -61,21 +67,21 @@ function ProductPreview() {
           </div>
           <div className="preview-chart-head"><b>Espresso beans 1kg</b><span>Units per day &middot; Holt-Winters</span></div>
           <ForecastChart height={210} />
-        </>}
-        {tab === 'reorder' && <>
+        </div>
+        <div {...panel('reorder')}>
           <div className="preview-chart-head"><b>Days of cover</b><span>Main warehouse</span></div>
           <CoverBars items={SAMPLE_ITEMS} height={230} />
           <div className="preview-callout"><ClipboardList aria-hidden="true" /><span><b>3 purchase orders suggested</b>, grouped by supplier and warehouse</span></div>
-        </>}
-        {tab === 'suppliers' && (
-          <table className="preview-table">
+        </div>
+        <div {...panel('suppliers')}>
+          <div className="table-wrap"><table className="preview-table">
             <thead><tr><th>Supplier</th><th className="num">Score</th><th className="num">On time</th><th className="num">Lead (real / promised)</th></tr></thead>
             <tbody>{SAMPLE_SUPPLIERS.map(s => (
               <tr key={s.name}><td>{s.name}</td><td className="num"><span className="score-bar" aria-hidden="true"><span style={{ width: `${s.score}%` }} /></span>{s.score}</td>
                 <td className="num">{s.onTime}</td><td className="num">{s.lead}</td></tr>
             ))}</tbody>
-          </table>
-        )}
+          </table></div>
+        </div>
       </div>
     </div>
   )

@@ -255,7 +255,12 @@ frontend/src/
 .github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor
 .gitattributes, .gitignore line endings under Git, and what must never be committed
-.claude/launch.json        the backend and frontend-live previews in the Claude app (they run the npm commands)
+run-settings/launch.json   the ways to start the project locally, each one runs an npm command:
+                             website-built           the finished website and API on port 8000
+                             website-backend-dev     the API on port 8000, restarts when Python code changes
+                             website-frontend-dev    the website on port 5173, updates as you edit (needs the backend)
+                             phone-app-built         the finished phone app on port 8001
+                             phone-app-frontend-dev  the phone app on port 5174, updates as you edit
 .vscode/                   VS Code tasks (run, test), debugging and recommended extensions
 supply-chain-ai.code-workspace   open this in VS Code
 README.md                  this file
