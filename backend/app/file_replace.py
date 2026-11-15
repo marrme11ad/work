@@ -1,6 +1,6 @@
 """Putting a finished file in place of an old one in a single step, on Windows as well as macOS and Linux.
 
-Files that are read while the server runs (the state of an import, the UI notes, the secrets file, an organization's
+Files that are read while the server runs (the state of an import, the secrets file, an organization's
 database after an import) are first written under a temporary name and then moved over the old file with
 os.replace, so nobody ever reads half a file.
 

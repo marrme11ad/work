@@ -2,18 +2,30 @@
 import { useMemo, useState } from 'react'
 import type { Rec, Status } from '../../api/types'
 import { StatusBadge } from '../../components/Badges'
+import ReportDialog from '../../components/ReportDialog'
+import StockCell from '../../components/StockCell'
 import { STATUS_LIST, statusLabel } from '../../utils/labels'
 import { LinkRow } from '../../components/LinkRow'
 import { Loading } from '../../components/Loading'
 import { useApi } from '../../hooks/useApi'
+import { useSort, type SortColumns } from '../../hooks/useSort'
 import { useApp } from '../../state/appContext'
 import { can } from '../../state/permissions'
 import { money } from '../../utils/format'
 import { DASH, INFINITY } from '../../utils/symbols'
 
+// Most urgent first when sorting by status
+const URGENCY: Record<Status, number> = { stockout: 0, critical: 1, reorder: 2, on_order: 3, overstock: 4, ok: 5 }
+const COLUMNS: SortColumns<Rec> = {
+  status: r => URGENCY[r.status], product: r => r.name, location: r => r.location, on_hand: r => r.on_hand,
+  on_order: r => r.on_order, demand: r => r.avg_daily_demand, cover: r => r.days_of_cover, safety: r => r.safety_stock,
+  rop: r => r.reorder_point, qty: r => r.order_qty, value: r => r.order_value, runs_out: r => r.projected_stockout,
+  supplier: r => r.supplier,
+}
+
 export default function Inventory() {
   const { user } = useApp()
-  const { data, error } = useApi<Rec[]>('/inventory')
+  const { data, error, reload } = useApi<Rec[]>('/inventory')
   const { data: meta } = useApi<{ locations: { id: number; name: string }[]; categories: string[] }>('/meta')
   const [status, setStatus] = useState<Status | 'attention' | 'all'>('attention')
   const [location, setLocation] = useState('all')
@@ -26,6 +38,8 @@ export default function Inventory() {
     && (category === 'all' || r.category === category)
     && (!q || `${r.name} ${r.sku}`.toLowerCase().includes(q.toLowerCase()))), [data, status, location, category, q])
 
+  const { sorted, th } = useSort(rows, COLUMNS)
+
   if (!data) return <Loading error={error} />
   const countFor = (s: Status) => data.filter(r => r.status === s).length
 
@@ -36,6 +50,7 @@ export default function Inventory() {
           <h1>Inventory & reorder alerts</h1>
           <p className="sub">
             Reorder points cover forecast demand over the best supplier's measured lead time, plus safety stock that targets a 95% chance of not running out before the next delivery.
+            {can(user, 'editStock') && ' Click a number in “On hand” to correct it after a stock count.'}
           </p>
         </div>
       </div>
@@ -63,7 +78,7 @@ export default function Inventory() {
           <option value="all">All categories</option>
           {meta?.categories.map(c => <option key={c}>{c}</option>)}
         </select>
-        <span className="muted" role="status">{rows.length} rows</span>
+        <span className="muted" role="status">{rows.length} rows &middot; click a column heading to sort</span>
         {can(user, 'createPO') && <a className="btn primary" style={{ marginLeft: 'auto' }} href="#/orders">Create purchase orders &rarr;</a>}
       </div>
 
@@ -71,20 +86,23 @@ export default function Inventory() {
         <table>
           <thead>
             <tr>
-              <th>Status</th><th>Product</th><th>Location</th><th className="num">On hand</th>
-              <th className="num">On order</th><th className="num">Daily demand</th><th className="num">Days of cover</th>
-              <th className="num">Safety stock</th><th className="num">Reorder point</th><th className="num">Suggested qty</th>
-              <th className="num">Order value</th><th>Runs out</th><th>Supplier</th>
+              {th('status', 'Status')}{th('product', 'Product')}{th('location', 'Location')}{th('on_hand', 'On hand', true)}
+              {th('on_order', 'On order', true)}{th('demand', 'Daily demand', true)}{th('cover', 'Days of cover', true)}
+              {th('safety', 'Safety stock', true)}{th('rop', 'Reorder point', true)}{th('qty', 'Suggested qty', true)}
+              {th('value', 'Order value', true)}{th('runs_out', 'Runs out')}{th('supplier', 'Supplier')}
             </tr>
           </thead>
           <tbody>
-            {rows.map(r => (
+            {sorted.map(r => (
               <LinkRow key={`${r.product_id}-${r.location_id}`} href={`#/forecast/${r.product_id}`}>
                 <td><StatusBadge status={r.status} /></td>
                 <td><a href={`#/forecast/${r.product_id}`}>{r.name}</a><div className="muted">{r.sku} &middot; {r.category}</div>
                   {r.signal_notes.length > 0 && <div className="sig-note"><a href="#/signals">&#x25CE; Adjusted by signals</a>: {r.signal_notes.join('; ')}</div>}</td>
                 <td>{r.location}</td>
-                <td className="num">{r.on_hand.toLocaleString()}</td>
+                <td className="num"><StockCell productId={r.product_id} locationId={r.location_id} value={r.on_hand}
+                                               canEdit={can(user, 'editStock')} onSaved={reload} />
+                  {!can(user, 'editStock') && <ReportDialog small buttonLabel="Report" productId={r.product_id} locationId={r.location_id}
+                    subject={`${r.name} · ${r.location}`} onHand={r.on_hand} />}</td>
                 <td className="num">{r.on_order || DASH}</td>
                 <td className="num">{r.avg_daily_demand}</td>
                 <td className="num">{r.days_of_cover ?? INFINITY}</td>

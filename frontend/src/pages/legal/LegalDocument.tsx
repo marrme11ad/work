@@ -1,5 +1,6 @@
 // Shared layout for legal pages, and highlighting of unfilled [FILL IN] values.
 import type { ReactNode } from 'react'
+import { LANG } from '../../i18n'
 import { useApp } from '../../state/appContext'
 
 /** Shows a configured value; unfilled placeholders are highlighted so they can't be missed. */
@@ -13,6 +14,13 @@ export function LegalDocument({ title, version, children }: { title: string; ver
   const { site } = useApp()
   return (
     <article className="legal">
+      {LANG !== 'en' && (
+        <div className="notice" role="note" data-no-translate>
+          {LANG === 'ru'
+            ? 'Юридические документы доступны только на английском языке. Действует английская версия.'
+            : 'Los documentos legales solo están disponibles en inglés. Prevalece la versión en inglés.'}
+        </div>
+      )}
       {!site.legal_reviewed && (
         <div className="notice warn" role="note">
           <b>Draft.</b> This document is a template prepared for review. It is not legal advice and must be checked by a

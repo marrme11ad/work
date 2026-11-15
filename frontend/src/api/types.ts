@@ -63,9 +63,14 @@ export interface SupplierOption {
   supplier_score: number; on_time_rate: number | null; value_score: number; recommended?: boolean
 }
 
+export type ModelName = 'holt_winters' | 'linear_regression' | 'average'
+export interface ModelErrors { wape: number; mae: number; rmse: number }
+
 export interface Product {
   id: number; sku: string; name: string; category: string; price: number; primary_supplier: string
   on_hand: number; on_order: number; forecast_30d: number; last_30d: number; wape: number; worst_status: Status
+  /** The model the forecast uses, and its errors on the 28-day test (units per day) */
+  model: ModelName; mae: number; rmse: number
 }
 
 export interface Suggestion {
@@ -84,13 +89,26 @@ export interface ChatReply {
   answer: string
   table: { columns: string[]; rows: (string | number | null)[][] } | null
   suggestions: string[]
+  /** 'ai' when the AI model wrote the answer, 'rules' for the built-in answers */
+  source?: 'ai' | 'rules'
 }
 
-export type Role = 'admin' | 'buyer' | 'warehouse'
+export type Role = 'admin' | 'manager' | 'employee'
+
+export type ReportCategory = 'shortage' | 'damage' | 'delay' | 'price' | 'other'
+export type ReportStatus = 'open' | 'applied' | 'resolved' | 'rejected'
+/** A message from a member to the admins and managers. */
+export interface Report {
+  id: number; category: ReportCategory; message: string; status: ReportStatus; reply: string; subject: string
+  product_id: number | null; location_id: number | null; po_id: number | null
+  proposed_on_hand: number | null; on_hand_before: number | null
+  created_by: number | null; author: string; decided_by_name: string | null; decided_at: string | null; created_at: string
+}
 
 export interface User {
   id: number; org_id: number; email: string; name: string; role: Role; status: string
   created_at: string; email_alerts: number; org_name: string; data_source: 'sample' | 'imported'; is_demo?: number
+  ai_assistant?: number
 }
 
 export interface Plan { id: string; name: string; monthly: number; yearly: number; description: string; limits: string[] }
@@ -104,6 +122,4 @@ export interface Site {
   billing: { currency: string; money_back_days: number; tax_note: string; plans: Plan[] }
   analytics: { enabled: boolean; provider: string; domain: string; events_url: string; privacy_url: string }
   signals_ai: boolean; demo_enabled: boolean
-  /** True only while the app runs on this computer: shows the development-only UI notes tool */
-  ui_notes?: boolean
 }

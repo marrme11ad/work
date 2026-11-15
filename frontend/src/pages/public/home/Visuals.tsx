@@ -1,137 +1,110 @@
-// Small hand-drawn SVG charts for the landing page. All numbers are made up for illustration and the page says so.
-// They use the theme's CSS variables directly (fill="var(--...)" works inside inline SVG).
+// Charts for the landing page, drawn with the same chart library and styling as the app itself.
+// Every number is illustrative sample data, and the page says so.
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { LOCALE, t } from '../../../i18n'
 import { SCORE_WEIGHTS } from './scoreWeights'
 
-/** A deterministic demand series: weekly rhythm, gentle growth, a little noise. */
+const AXIS = { fill: 'var(--muted)', fontSize: 11 }
+const TIP = { borderRadius: 8, border: '1px solid var(--border)', fontSize: 12 }
+
+/** A deterministic demand series that looks like real sales: a weekday pattern, slow growth and day-to-day noise. */
+const WEEKDAY = [0.82, 0.9, 0.95, 1.0, 1.18, 1.32, 0.83]
 function demand(n: number, base = 40) {
-  return Array.from({ length: n }, (_, i) => base + i * 0.35 + 9 * Math.sin((i / 7) * Math.PI * 2) + 4 * Math.sin(i * 1.7))
+  let seed = 7
+  const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5 }
+  return Array.from({ length: n }, (_, i) => (base + i * 0.1) * WEEKDAY[i % 7] * (1 + noise() * 0.22))
+}
+/** The same weekday pattern without noise: what a forecast looks like. */
+function expected(i: number, base = 40) { return (base + i * 0.1) * WEEKDAY[i % 7] }
+
+const START = new Date(2026, 8, 1)
+const label = (i: number) => {
+  const d = new Date(START); d.setDate(d.getDate() + i)
+  return d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' })
 }
 
-function path(values: number[], x: (i: number) => number, y: (v: number) => number) {
-  return values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-}
-
-/** History, a dashed forecast and its shaded 80% range. */
-export function ForecastChart({ height = 180, showLabels = true }: { height?: number; showLabels?: boolean }) {
-  const W = 520, H = height, pad = 8
-  const hist = demand(42)
-  const fut = demand(56).slice(41)
-  const all = [...hist, ...fut]
-  const max = Math.max(...all) + 14, min = Math.min(...all) - 14
-  const x = (i: number) => pad + (i / (all.length - 1)) * (W - pad * 2)
-  const y = (v: number) => H - pad - ((v - min) / (max - min)) * (H - pad * 2 - 14)
-  const fx = (i: number) => x(i + 41)
-  const upper = fut.map((v, i) => v + 3 + i * 0.9)
-  const lower = fut.map((v, i) => v - 3 - i * 0.9)
-  const band = `${path(upper, fx, y)} ${lower.map((_, i) => `L${fx(lower.length - 1 - i).toFixed(1)},${y(lower[lower.length - 1 - i]).toFixed(1)}`).join(' ')} Z`
+/** The last eight weeks of sales and a four-week forecast with its 80% range. */
+export function ForecastChart({ height = 220 }: { height?: number }) {
+  const past = 56, ahead = 28
+  const series = demand(past + ahead)
+  const data = series.map((v, i) => {
+    const spread = 6 + Math.max(0, i - past + 1) * 0.3
+    return i < past
+      ? { day: label(i), actual: Math.round(v), forecast: i === past - 1 ? Math.round(v) : undefined }
+      : { day: label(i), forecast: Math.round(expected(i)), band: [Math.round(expected(i) - spread), Math.round(expected(i) + spread)] }
+  })
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" aria-hidden="true">
-      <defs>
-        <linearGradient id="fc-hist" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.28" />
-          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="fc-band" x1="0" x2="1">
-          <stop offset="0" stopColor="var(--pink)" stopOpacity="0.28" />
-          <stop offset="1" stopColor="var(--orange)" stopOpacity="0.18" />
-        </linearGradient>
-      </defs>
-      {[0.25, 0.5, 0.75].map(f => <line key={f} x1={pad} x2={W - pad} y1={H * f} y2={H * f} stroke="var(--grid)" strokeDasharray="2 4" />)}
-      <path d={`${path(hist, x, y)} L${x(hist.length - 1)},${H} L${x(0)},${H} Z`} fill="url(#fc-hist)" />
-      <path d={band} fill="url(#fc-band)" />
-      <path d={path(hist, x, y)} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" className="draw-line" />
-      <path d={path(fut, fx, y)} fill="none" stroke="var(--pink)" strokeWidth="2.5" strokeDasharray="6 5" strokeLinecap="round" />
-      <line x1={x(41)} x2={x(41)} y1={10} y2={H - pad} stroke="var(--text)" strokeOpacity="0.25" strokeDasharray="3 3" />
-      <circle cx={x(41)} cy={y(hist[41])} r="5" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.5" />
-      {showLabels && <>
-        <text x={x(41) - 6} y={14} textAnchor="end" className="svg-label">history</text>
-        <text x={x(41) + 6} y={14} className="svg-label" fill="var(--pink)">forecast · 80% range</text>
-      </>}
-    </svg>
+    <ResponsiveContainer width="100%" height={height}>
+      <ComposedChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+        <CartesianGrid stroke="var(--grid)" vertical={false} />
+        <XAxis dataKey="day" tick={AXIS} stroke="var(--axis)" tickLine={false} interval={13} />
+        <YAxis tick={AXIS} axisLine={false} tickLine={false} width={40} />
+        <Tooltip contentStyle={TIP} />
+        <Area dataKey="band" stroke="none" fill="var(--accent)" fillOpacity={0.1} name={t('80% range')} isAnimationActive={false} />
+        <Line dataKey="actual" stroke="var(--text)" strokeWidth={1.6} dot={false} name={t('Actual')} isAnimationActive={false} />
+        <Line dataKey="forecast" stroke="var(--accent)" strokeWidth={2} strokeDasharray="5 4" dot={false} name={t('Forecast')} isAnimationActive={false} />
+        <ReferenceLine x={label(past - 1)} stroke="var(--axis)" strokeDasharray="3 3" />
+      </ComposedChart>
+    </ResponsiveContainer>
   )
 }
 
-/** Days of cover per item against the reorder line. */
-export function CoverBars({ items }: { items: { name: string; days: number }[] }) {
-  const max = 40
+/** Days of cover per item, as horizontal bars against the reorder point. */
+export function CoverBars({ items, height = 190 }: { items: { name: string; days: number }[]; height?: number }) {
+  const color = (d: number) => (d <= 0 ? 'var(--critical)' : d < 14 ? 'var(--orange)' : 'var(--good)')
+  // names are translated here: the chart splits long names over two lines, which the page translator can't match
+  const data = items.map(i => ({ ...i, name: t(i.name), shown: Math.max(0.6, i.days) }))
   return (
-    <ul className="cover-bars">
-      {items.map(({ name, days }) => {
-        const tone = days <= 0 ? 'var(--critical)' : days < 10 ? 'var(--orange)' : days < 20 ? 'var(--sun)' : 'var(--lime)'
-        return (
-          <li key={name}>
-            <span className="name">{name}</span>
-            <span className="track">
-              <span className="fill" style={{ width: `${Math.max(3, (Math.min(days, max) / max) * 100)}%`, background: tone }} />
-              <span className="reorder-line" style={{ left: `${(14 / max) * 100}%` }} />
-            </span>
-            <span className="days mono">{days <= 0 ? 'out' : `${days}d`}</span>
-          </li>
-        )
-      })}
-    </ul>
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} layout="vertical" margin={{ top: 14, right: 16, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke="var(--grid)" horizontal={false} />
+        <XAxis type="number" tick={AXIS} stroke="var(--axis)" tickLine={false} unit=" d" domain={[0, 40]} />
+        <YAxis type="category" dataKey="name" tick={{ ...AXIS, fill: 'var(--text-2)' }} axisLine={false} tickLine={false} width={124} />
+        <Tooltip formatter={(_v: number, _n: string, p: { payload?: { days: number } }) => [`${p.payload?.days ?? 0} ${t('days')}`, t('Days of cover')]} contentStyle={TIP} cursor={{ fill: 'var(--surface-2)' }} />
+        <ReferenceLine x={14} stroke="var(--text)" strokeOpacity={0.45} strokeDasharray="4 3" label={{ value: t('Reorder point'), fill: 'var(--muted)', fontSize: 10.5, position: 'top' }} />
+        <Bar dataKey="shown" barSize={12} radius={[0, 3, 3, 0]} isAnimationActive={false}>
+          {data.map(i => <Cell key={i.name} fill={color(i.days)} />)}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
   )
 }
 
-
-/** The supplier score as a donut of its five weighted parts. */
-export function ScoreDonut({ score = 87, size = 168 }: { score?: number; size?: number }) {
-  const r = 58, c = 2 * Math.PI * r
-  let offset = 0
+/** The supplier score's five weighted parts, as a donut with the overall score in the middle. */
+export function ScoreDonut({ score = 87, size = 150 }: { score?: number; size?: number }) {
   return (
-    <svg viewBox="0 0 160 160" width={size} height={size} aria-hidden="true" className="flex-none">
-      <circle cx="80" cy="80" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="18" />
-      {SCORE_WEIGHTS.map(w => {
-        const len = (w.weight / 100) * c
-        const el = <circle key={w.label} cx="80" cy="80" r={r} fill="none" stroke={w.color} strokeWidth="18"
-                           strokeDasharray={`${len - 3} ${c - len + 3}`} strokeDashoffset={-offset} transform="rotate(-90 80 80)" />
-        offset += len
-        return el
-      })}
-      <text x="80" y="80" textAnchor="middle" className="svg-big">{score}</text>
-      <text x="80" y="100" textAnchor="middle" className="svg-label">score / 100</text>
-    </svg>
+    <div className="score-donut" style={{ width: size, height: size }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie data={SCORE_WEIGHTS} dataKey="weight" nameKey="label" innerRadius="70%" outerRadius="100%" paddingAngle={1.5} stroke="none"
+               startAngle={90} endAngle={-270} isAnimationActive={false}>
+            {SCORE_WEIGHTS.map(w => <Cell key={w.label} fill={w.color} />)}
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+      <div className="score-donut-center"><b>{score}</b><span>/ 100</span></div>
+    </div>
   )
 }
 
-/** Signals on a two-week timeline. */
-export function SignalTimeline() {
-  const events = [
-    { day: 2, label: 'Storm warning', tone: 'var(--critical)', row: 0 },
-    { day: 5, label: 'Public holiday', tone: 'var(--accent)', row: 1 },
-    { day: 8, label: 'Fuel price up 6%', tone: 'var(--orange)', row: 0 },
-    { day: 11, label: 'Factory closures', tone: 'var(--pink)', row: 1 },
+/** Forecast error of each model on a 28-day test. */
+export function AccuracyBars({ height = 200 }: { height?: number }) {
+  const data = [
+    { model: t('Holt-Winters'), wape: 14.2, mae: 3.1, rmse: 4.0 },
+    { model: t('Linear regression'), wape: 16.8, mae: 3.6, rmse: 4.5 },
+    { model: t('Seasonal naive'), wape: 23.5, mae: 5.1, rmse: 6.6 },
   ]
   return (
-    <svg viewBox="0 0 320 120" className="block h-auto w-full" aria-hidden="true">
-      <line x1="10" x2="310" y1="62" y2="62" stroke="var(--axis)" strokeWidth="2" strokeLinecap="round" />
-      {Array.from({ length: 15 }, (_, d) => <line key={d} x1={10 + d * 21.4} x2={10 + d * 21.4} y1="58" y2="66" stroke="var(--axis)" />)}
-      {events.map(e => {
-        const cx = 10 + e.day * 21.4, up = e.row === 0
-        return (
-          <g key={e.label}>
-            <line x1={cx} x2={cx} y1={62} y2={up ? 34 : 90} stroke={e.tone} strokeWidth="1.5" strokeDasharray="2 2" />
-            <circle cx={cx} cy="62" r="6" fill={e.tone} className="pulse-dot" />
-            <rect x={cx - 46} y={up ? 12 : 90} width="92" height="22" rx="11" fill={e.tone} fillOpacity="0.12" />
-            <text x={cx} y={up ? 27 : 105} textAnchor="middle" className="svg-chip" fill={e.tone}>{e.label}</text>
-          </g>
-        )
-      })}
-      <text x="10" y="118" className="svg-label">today</text>
-      <text x="310" y="118" textAnchor="end" className="svg-label">+14 days</text>
-    </svg>
-  )
-}
-
-/** A sparkline for KPI tiles. */
-export function Spark({ values, color }: { values: number[]; color: string }) {
-  const W = 100, H = 28
-  const max = Math.max(...values), min = Math.min(...values)
-  const x = (i: number) => (i / (values.length - 1)) * W
-  const y = (v: number) => H - 2 - ((v - min) / (max - min || 1)) * (H - 4)
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-7 w-full" preserveAspectRatio="none" aria-hidden="true">
-      <path d={path(values, x, y)} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-    </svg>
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+        <CartesianGrid stroke="var(--grid)" vertical={false} />
+        <XAxis dataKey="model" tick={{ ...AXIS, fill: 'var(--text-2)' }} stroke="var(--axis)" tickLine={false} />
+        <YAxis tick={AXIS} axisLine={false} tickLine={false} width={44} />
+        <Tooltip contentStyle={TIP} cursor={{ fill: 'var(--surface-2)' }} />
+        <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, color: 'var(--text-2)' }} />
+        <Bar dataKey="mae" name={t('MAE (units/day)')} fill="var(--accent)" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="rmse" name={t('RMSE (units/day)')} fill="var(--accent-3)" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+      </BarChart>
+    </ResponsiveContainer>
   )
 }

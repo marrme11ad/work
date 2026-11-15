@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-14T17:29:22.358Z",
+        "reason": "assistant decision: the user asked for a more professional, less cartoonish look; Inter was chosen deliberately as the single business typeface for the redesign"
+      }
+    ]
+  }
+}

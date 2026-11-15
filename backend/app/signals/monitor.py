@@ -185,7 +185,7 @@ REASON = (
 
 
 def notify(org_id: int) -> int:
-    """Email admins and buyers about new high-severity signals, at most MAX_INSTANT_EMAILS times a day."""
+    """Email admins and managers about new high-severity signals, at most MAX_INSTANT_EMAILS times a day."""
     today = date.today().isoformat()
     with get_conn() as c:
         pending = rows(c, "SELECT * FROM signals WHERE severity='high' AND status='new' AND notified=0 ORDER BY id")
@@ -200,7 +200,7 @@ def notify(org_id: int) -> int:
         c.executemany("UPDATE signals SET notified=1 WHERE id=?", [(s["id"],) for s in pending])
     recipients = users.many(
         "SELECT u.*, o.name AS org_name FROM users u JOIN organizations o ON o.id=u.org_id "
-        "WHERE u.org_id=? AND u.status='active' AND u.email_alerts=1 AND u.role IN ('admin', 'buyer')",
+        "WHERE u.org_id=? AND u.status='active' AND u.email_alerts=1 AND u.role IN ('admin', 'manager')",
         (org_id,),
     )
     name, url = site()["product_name"], site()["public_url"]

@@ -1,5 +1,6 @@
 // Purchase orders: suggested orders, drafts and open orders.
 import { useState } from 'react'
+import ReportDialog from '../../components/ReportDialog'
 import { api } from '../../api/client'
 import type { PO, Suggestion } from '../../api/types'
 import { PoBadge, StatusBadge } from '../../components/Badges'
@@ -54,7 +55,7 @@ export default function PurchaseOrders({ onChange }: { onChange: () => void }) {
         </div>
       </div>
       <div role="status" aria-live="polite">{msg && <div className="notice" style={{ marginBottom: 16 }}>{msg}</div>}</div>
-      {!canCreate && <div className="notice" role="note" style={{ marginBottom: 16 }}>Your role can view orders{can(user, 'receivePO') ? ' and mark them received' : ''}. Ask a buyer or admin to create or place orders.</div>}
+      {!canCreate && <div className="notice" role="note" style={{ marginBottom: 16 }}>Your role can view orders. Ask a manager or admin to create or place orders, or use Report to tell them about a problem.</div>}
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="toolbar" style={{ justifyContent: 'space-between' }}>
@@ -115,6 +116,7 @@ export default function PurchaseOrders({ onChange }: { onChange: () => void }) {
                   <td>{p.expected_date ? shortDate(p.expected_date) : DASH}</td>
                   <td className="muted">{p.note ?? ''}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
+                    {!canCreate && <ReportDialog small buttonLabel="Report" poId={p.id} subject={`PO-${p.id} · ${p.supplier}`} />}
                     {p.status === 'draft' && canCreate && <button className="btn small primary" disabled={busy}
                       onClick={() => run(() => api.post(`/purchase-orders/${p.id}/place`), `PO-${p.id} placed with ${p.supplier}.`)}>Place order</button>}
                     {p.status === 'ordered' && can(user, 'receivePO') && <button className="btn small" disabled={busy}

@@ -12,6 +12,7 @@ or load balancer, start uvicorn with --proxy-headers and --forwarded-allow-ips s
 address. Otherwise every visitor appears to come from the proxy and shares one limit.
 """
 
+import os
 import threading
 import time
 from collections import deque
@@ -104,3 +105,11 @@ data_loads_per_organization = RateLimiter(10, HOUR)
 # Uploading files for an import, and accepting one. Each import takes a few steps, so this is looser than loading sample data.
 imports_per_organization = RateLimiter(30, HOUR)
 exports_per_user = RateLimiter(10, HOUR)
+# Questions answered by the AI model per organization (planning/assistant_ai.py); past it the built-in rules answer
+assistant_ai_per_organization = RateLimiter(int(os.environ.get("ASSISTANT_AI_PER_HOUR", "60")), HOUR)
+# Messages members send to the organization's admins and managers, and the emails those messages cause
+reports_per_user = RateLimiter(20, HOUR)
+report_emails_per_organization = RateLimiter(30, HOUR)
+# Messages members send to the organization's admins and managers, and the emails those messages cause
+reports_per_user = RateLimiter(20, HOUR)
+report_emails_per_organization = RateLimiter(30, HOUR)

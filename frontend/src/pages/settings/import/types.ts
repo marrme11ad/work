@@ -37,7 +37,11 @@ export interface Report {
   totals: { new: number; changed: number; unchanged: number; skipped: number }
   impact: { before: Snapshot | null; after: Snapshot | null }
   replaces_sample: boolean
+  advice?: Advice
 }
+
+export interface AdviceItem { level: 'ok' | 'warn' | 'missing'; title: string; detail: string; fix: string }
+export interface Advice { items: AdviceItem[]; summary: string; summary_by: 'ai' | 'rules' }
 
 export interface ImportState {
   status: 'analysing' | 'review' | 'building' | 'report' | 'error'

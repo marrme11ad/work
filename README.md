@@ -8,10 +8,11 @@ New to the project? Read this file for how to run it and where things are, `SECU
 
 | Area | How it works |
 |---|---|
-| **Accounts & roles** | Each organization gets its own separate database. Roles: **admin** (everything), **buyer** (purchase orders), **warehouse** (receiving). Admins invite people by email. |
+| **Accounts & roles** | Each organization gets its own separate database. Roles: **admin** (everything), **manager** (orders, products, prices, suppliers and stock; invites and removes employees), **employee** (view only). Admins and managers invite people by email. |
 | **Demand forecasting** | Holt-Winters model (level, damped trend, weekly seasonality), tuned per product on a 28-day backtest and shown alongside a naive baseline. Includes 80% ranges. |
 | **Inventory & reorder alerts** | Safety stock, reorder point, days of cover, projected stockout and suggested quantity for every product and location. |
-| **Daily email digest** | What's out of stock, at its reorder point or overdue, plus open market & location signals. High-priority signals are also emailed straight away to admins and buyers (at most 3 a day). One-click unsubscribe. |
+| **Daily email digest** | What's out of stock, at its reorder point or overdue, plus open market & location signals. High-priority signals are also emailed straight away to admins and managers (at most 3 a day). One-click unsubscribe. |
+| **Messages from the team** | Any member can report a shortage, damage, a delay or a wrong price, optionally with the quantity actually counted. Admins and managers get a counter and an email, apply the count with one click, or close the message with a reply. Existing buyers become managers and warehouse staff become employees. |
 | **Supplier scoring** | Built from PO history: on-time 35%, fill rate 20%, quality 20%, cost 15%, lead time 10%. Includes risk flags. |
 | **Purchase orders** | Suggested POs per supplier and destination. Draft, place, receive (updates stock) or cancel, with role checks. |
 | **Market & location signals** | Hourly checks of news (GDELT), severe weather (US National Weather Service, Open-Meteo), public holidays and factory closures, exchange rates (ECB) and fuel prices (FRED) for each location's city and each supplier country. Flags coverage spikes and suggests changes, such as more demand before a storm or extra lead time before Lunar New Year. Suggestions change forecasts and reorder points only once a buyer or admin applies them. An optional AI model (Anthropic API) can read the headlines behind news spikes. Locations are set in Settings > Locations. |
@@ -27,12 +28,12 @@ the same on Windows (PowerShell or Command Prompt), macOS and Linux:
 
 ```bash
 npm run setup     # the first time, and after pulling changes
-npm start         # the website and the app on http://localhost:8000 (Ctrl+C stops it)
+npm start         # the web version on http://localhost:8000 and the phone app on http://localhost:8001 (Ctrl+C stops both)
 ```
 
 `npm run setup` creates the backend's Python environment (`backend/.venv`) with the packages in
-`backend/requirements.txt`, installs the frontend's packages, and builds the frontend into `frontend/dist`, which is
-what the backend serves. If `backend/.venv` was made on another computer, or by a Python that has since been removed,
+`backend/requirements.txt`, installs the frontend's packages, and builds the frontend twice: the web version into
+`frontend/dist` and the phone app into `frontend/dist-mobile`, which is what the backend serves. If `backend/.venv` was made on another computer, or by a Python that has since been removed,
 setup replaces it. If the server ever says the pages have not been built yet, run `npm run setup` again.
 
 Open http://localhost:8000 and create an account. New organizations start with sample data.
@@ -46,6 +47,22 @@ The website and the app have separate start addresses:
 
 Signing in takes you to the app; signed in, the website shows an **Open the app** button. Old links to app pages,
 such as `/#/signals`, still work: they move to `/app/#/signals`. The same addresses work on port 5173.
+
+### Web version and phone app
+
+The web version (for computers: laptops, desktops) and the phone app are two separate builds of the same code,
+each on its own address. They share the backend, the data and the accounts.
+
+| Address | What opens |
+| --- | --- |
+| http://localhost:8000 | **Web version**: the website and the desktop app (sidebar, wide tables). `npm run start:web` alone |
+| http://localhost:8001 | **Phone app**: a welcome screen with sign-in and the demo, then the app with a bottom tab bar. No marketing pages. Installable: open it on a phone and use *Add to Home Screen*. `npm run start:mobile` alone |
+
+On a computer, the phone app shows itself inside a phone-sized frame. To open it on a real phone, the phone must reach
+this computer: start it with `--host 0.0.0.0` (for example `npm run start:mobile -- --host 0.0.0.0`) and open
+`http://<this computer's address>:8001` on a phone on the same Wi-Fi. The code for the phone app is in
+`frontend/src/mobile/`, its install files in `frontend/public-mobile/`, and `IS_MOBILE_APP` (`src/lib/target.ts`) marks
+the few places where the two builds differ. Background jobs run only in the web version's server.
 
 Creating an account takes two steps: you enter your company, name and email address, and the app emails
 a link where you choose your password. On your own computer no mail server is set, so the email is saved
@@ -62,52 +79,11 @@ For frontend work with hot reload, run these two in separate terminals (the fron
 
 ```bash
 npm run dev:backend      # the backend on port 8000; it restarts when you save a Python file
-npm run dev:frontend     # the frontend on http://localhost:5173; it updates as soon as you save a React or CSS file
+npm run dev:frontend     # the web version on http://localhost:5173; it updates as soon as you save a React or CSS file
+npm run dev:mobile       # the phone app on http://localhost:5174 (a third terminal, if you work on it)
 ```
 
-Run `npm run build` to refresh the version the backend serves on port 8000.
-
-## Ask for UI changes by clicking
-
-While the app runs on your own computer, three buttons float in the bottom-left corner of every page. That
-works both in the built app at http://localhost:8000 and in the live-reload version at http://localhost:5173
-(`npm run dev:frontend`, or the **frontend-live** preview in the Claude app), in any browser:
-
-1. **Mark something**, then click any part of the page (Esc cancels). A small form opens: tick one or more quick
-   choices ("I don't like it", "Too big", "Colour", "Remove it"...) and/or write what you'd like instead.
-2. Then press one of:
-   - **Send to Claude**: Claude makes the change straight away, as long as a Claude chat is open and watching
-     for notes (ask it to "watch my UI notes"). The note shows a spinner in **Notes** and turns into a green tick
-     with a short description of the change when it's done.
-   - **Save for later**: collect notes as you go, then type `/ui-notes` in the Claude chat to have all open
-     notes applied at once.
-   - **Copy text instead**: copies a ready-made message to paste into the chat. Where the clipboard is blocked
-     (as in the Claude app's browser pane), the text is shown so you can copy it by hand.
-
-   You don't have to pick a quick choice or write anything: an empty note means "I don't like it, please improve it".
-
-### Change it yourself: Edit look
-
-**Edit look** opens a panel on the right (at the bottom on a phone). Click any part of the page to select it, then:
-
-- **Drag it** to another place: a blue line shows where it will land. **Earlier** / **Later** swap it with its
-  neighbours, **Parent** selects the box around it, **Hide** removes it.
-- Change its **colours** (theme colours as swatches, or any colour), **text** size, weight and alignment,
-  **space** inside, above, below and between items, and its **corners**, **width** and **shadow**.
-- The **Theme colours** tab changes a colour everywhere it's used (brand colour, backgrounds, text ...), separately
-  for the light and dark theme (switch with the Light / Dark buttons there).
-- Hold **Alt** (Option on a Mac) to click the page normally while the panel is open. **Reset** undoes the selected
-  part, the arrow button at the bottom undoes everything.
-
-What you see is a preview: nothing changes the code until you press **Send to Claude** (or **Later**, then
-`/ui-notes`). Claude then writes exactly those changes into the code. The preview stays on screen until Claude
-has finished; the built app on port 8000 then reloads by itself to show the real version.
-
-**Notes** lists everything you've marked, with a delete button and **Copy open notes**. Notes are kept in
-`frontend/ui-notes.json` on your computer only (Git ignores it), through `backend/app/api/ui_notes.py`. The server
-offers the tool only while the site's public address is this computer and only to requests from this computer,
-so a real deployment never shows it: the tool's code is a separate file in the build that customers' browsers
-never load.
+Run `npm run build` to refresh both builds the backend serves on ports 8000 and 8001.
 
 ## Test it
 
@@ -222,7 +198,6 @@ backend/
       settings.py          account, team, billing, data import, export, deletion
       public.py            site settings, privacy requests, unsubscribe, cookie consent, Stripe webhook
       signals.py           signals, adjustments, location places
-      ui_notes.py          development only: storage for the click-to-change UI notes tool
       dependencies.py      signed-in user, role checks, session cookie
     accounts/
       users.py             organizations, users, sessions, one-time links, team rules, consents (central app.db)
@@ -277,9 +252,6 @@ frontend/src/
   pages/settings/          settings page and one file per tab
   pages/public/            landing, pricing, sign-in and sign-up, privacy requests, unsubscribe
   pages/legal/             one file per legal page
-  dev/                     development-only "UI notes" tool (click a part of the page to ask for a change)
-frontend/dev/watch_ui_notes.py  lets a Claude chat pick up notes sent with "Send to Claude"
-.claude/skills/ui-notes/   the /ui-notes command: Claude applies the saved notes
 .github/workflows/checks.yml   the checks GitHub runs after every push (tests, linters, security scans)
 .editorconfig              text encoding, line endings and indentation for every editor
 .gitattributes, .gitignore line endings under Git, and what must never be committed

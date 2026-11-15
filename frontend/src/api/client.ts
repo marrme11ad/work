@@ -4,7 +4,7 @@ import { isPreviewing } from '../lib/importPreview'
 import { play } from '../utils/sound'
 
 // Finished actions that deserve a little chime (utils/sound.ts). Failed changes always get the error tone.
-const CHIME = /^\/(purchase-orders\/|signals\/\d+\/apply|users\/invite|billing\/(subscribe|resume)|alerts\/test|import\/(undo|sample))/
+const CHIME = /^\/(purchase-orders\/|signals\/\d+\/apply|users\/invite|reports(\/\d+\/apply)?$|billing\/(subscribe|resume)|alerts\/test|import\/(undo|sample))/
 
 export class ApiError extends Error {
   status: number

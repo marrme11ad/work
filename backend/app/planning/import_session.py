@@ -32,7 +32,7 @@ from ..database import (
     undo_db_path,
     use_path,
 )
-from . import cache, import_apply, import_plan, import_reading, import_recognise
+from . import cache, import_advice, import_apply, import_plan, import_reading, import_recognise
 from .import_reading import ImportErrors
 
 log = logging.getLogger("import")
@@ -275,7 +275,7 @@ def location_names(org_id: int) -> list[str]:
         c.close()
 
 
-def start_build(org_id: int, decisions: dict) -> dict:
+def start_build(org_id: int, decisions: dict, lang: str = "en") -> dict:
     """The person's choices are checked, remembered, and the demo is built in the background."""
     state = load_state(org_id)
     if not state or state["status"] not in ("review", "report", "error") or not state["analyses"]:
@@ -290,6 +290,7 @@ def start_build(org_id: int, decisions: dict) -> dict:
         progress=0.0,
         message="Starting",
         decisions=decisions,
+        lang=lang,
         report=None,
         error=None,
         errors=[],
@@ -390,6 +391,10 @@ def _build(org_id: int) -> None:
     after = snapshot(preview)
     report["impact"] = {"before": before, "after": after}
     report["replaces_sample"] = fresh
+    _update(org_id, progress=0.85, message="Checking what your data still needs")
+    report["advice"] = import_advice.advice(
+        preview, report["created"]["suppliers_count"], _ai_enabled(org_id), state.get("lang", "en")
+    )
     _update(org_id, status="report", progress=1.0, message="Ready", report=report)
 
 

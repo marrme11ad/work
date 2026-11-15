@@ -6,7 +6,10 @@ import { api } from './api/client'
 import type { Site, User } from './api/types'
 import CookieBanner from './components/CookieBanner'
 import AppShell from './layout/AppShell'
-import { addressFor, areaFor, currentArea, moveToOwnArea } from './lib/areas'
+import { addressFor, areaFor, currentArea, isAppRoute, moveToOwnArea } from './lib/areas'
+import { IS_MOBILE_APP } from './lib/target'
+import MobilePublicShell from './mobile/MobilePublicShell'
+import MobileWelcome from './mobile/MobileWelcome'
 import { NAV } from './layout/navigation'
 import PublicShell from './layout/PublicShell'
 import Assistant from './pages/app/Assistant'
@@ -14,6 +17,7 @@ import Dashboard from './pages/app/Dashboard'
 import Forecast from './pages/app/Forecast'
 import Inventory from './pages/app/Inventory'
 import PurchaseOrders from './pages/app/PurchaseOrders'
+import Reports from './pages/app/Reports'
 import Signals from './pages/app/Signals'
 import Suppliers from './pages/app/Suppliers'
 import { LegalPage } from './pages/legal'
@@ -106,15 +110,16 @@ export default function App() {
   // Redirects: signed-in users skip the sign-in pages; signed-out users can't open the app.
   useEffect(() => {
     if (user === undefined) return
+    if (IS_MOBILE_APP) {  // the phone app: one part; signed out, app pages lead back to the welcome screen
+      if (user && SIGNED_OUT_ONLY.has(base)) go('dashboard')
+      else if (!user && isAppRoute(base)) go('')
+      return
+    }
     if (user && area === 'web' && SIGNED_OUT_ONLY.has(base)) go('dashboard')
     else if (!user && area === 'app') go('login')
   }, [user, area, base, go])
 
   useEffect(() => { if (site) document.title = titleFor(base, param, site.product_name) }, [base, param, site])
-
-  // "UI notes" (click a part of the page to ask Claude for a change): only while the app runs on this computer.
-  // The server decides (backend/app/api/ui_notes.py); the tool's code is never loaded otherwise.
-  useEffect(() => { if (site?.ui_notes) void import('./dev/mountUiNotes').then(m => m.mountUiNotes()) }, [site])
 
   // Count the page view, by name only and only for visitors who agreed (utils/analytics.ts)
   const page = pageName(route)
@@ -154,6 +159,7 @@ export default function App() {
       case 'suppliers': return <Suppliers supplierId={param ? Number(param) : null} key={dataVersion} />
       case 'signals': return <Signals onChange={() => setDataVersion(v => v + 1)} />
       case 'orders': return <PurchaseOrders key={dataVersion} onChange={() => setDataVersion(v => v + 1)} />
+      case 'reports': return <Reports onChange={() => setDataVersion(v => v + 1)} />
       case 'assistant': return <Assistant />
       case 'settings': return <SettingsPage tab={param ?? null} />
       default: return <Dashboard key={dataVersion} />
@@ -163,10 +169,15 @@ export default function App() {
   return (
     <AppContext.Provider value={ctx}>
       <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to main content</a>
-      {area === 'app'
-        ? (user ? <AppShell base={base} user={user} dataVersion={dataVersion} page={appPage} />
-                : <div className="empty" role="status">Opening sign-in&hellip;</div>)
-        : <PublicShell page={publicPage ?? <Home />} fullBleed={!publicPage} />}
+      {IS_MOBILE_APP
+        ? (publicPage
+            ? <MobilePublicShell page={publicPage} />
+            : user ? <AppShell base={base} user={user} dataVersion={dataVersion} page={appPage} />
+                   : <MobilePublicShell bare page={<MobileWelcome />} />)
+        : area === 'app'
+          ? (user ? <AppShell base={base} user={user} dataVersion={dataVersion} page={appPage} />
+                  : <div className="empty" role="status">Opening sign-in&hellip;</div>)
+          : <PublicShell page={publicPage ?? <Home />} fullBleed={!publicPage} />}
       <CookieBanner />
     </AppContext.Provider>
   )

@@ -10,8 +10,8 @@ export default function DemoBanner() {
   }
   return (
     <div className="demo-banner" role="region" aria-label="Demo">
-      <span><b>Demo:</b> you're exploring a sample company. Your changes are private and deleted within 24 hours.
-        Email, billing, team invites and data import are turned off.</span>
+      <span><b>Demo:</b> you're exploring a sample company. You can also <a href="#/settings/import">upload your own files</a> to
+        see them in the app. Everything stays private and is deleted within 24 hours. Email, billing and team invites are turned off.</span>
       <span className="demo-actions">
         <button className="btn primary small" onClick={() => end('signup')}>Create your own account</button>
         <button className="btn small" onClick={() => end('')}>End demo</button>

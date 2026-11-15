@@ -76,6 +76,10 @@ export default function PrivacyPolicy() {
         <li>Anthropic, PBC, only if an administrator of your organization turns on &ldquo;AI help with unclear files&rdquo; in Settings &gt; Data import (off by default).
           When a file you upload is one our built-in rules can't place, the column titles and at most 5 sample rows of that file are sent to Anthropic
           to suggest what each column is. Email addresses and phone numbers in those rows are blanked first. Nothing else from your data is sent.</li>
+        <li>Anthropic, PBC, only if an administrator of your organization turns on &ldquo;AI answers in the Assistant&rdquo; in Settings &gt; Organization
+          (off by default; on in the demo while it holds only the sample company). Each question asked in the Assistant is sent to Anthropic with the last few
+          messages of the conversation and a summary of your organization's planning data (stock, forecasts, supplier scores, open purchase orders) so it
+          can write the answer. People's names, email addresses and supplier contact details are not included.</li>
         <li>Professional advisers, authorities when the law requires it, or a buyer if our business is sold (they must keep this policy's protections).</li>
       </ul>
       <p><b>We do not sell personal information, and we do not share it for cross-context behavioral advertising.</b></p>

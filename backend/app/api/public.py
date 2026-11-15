@@ -23,7 +23,6 @@ from ..notifications import mailer
 from ..security import rate_limiting, validation
 from ..security.rate_limiting import client_address
 from ..signals import news_ai
-from . import ui_notes
 from .dependencies import Token
 
 router = APIRouter(prefix="/api")
@@ -46,7 +45,7 @@ PUBLIC_PLAN_FIELDS = ("id", "name", "monthly", "yearly", "description", "limits"
 
 
 @router.get("/site")
-def site_settings(request: Request):
+def site_settings():
     """Business details, plans and policy versions for the public pages."""
     settings = site()
     billing_settings = settings["billing"]
@@ -60,7 +59,6 @@ def site_settings(request: Request):
         "billing": public_billing,
         "signals_ai": news_ai.enabled(),
         "demo_enabled": demo.ENABLED,
-        "ui_notes": ui_notes.enabled(request),  # development-only tool, see api/ui_notes.py
     }
 
 

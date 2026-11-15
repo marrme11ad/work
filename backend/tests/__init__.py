@@ -19,7 +19,6 @@ atexit.register(shutil.rmtree, _workspace, ignore_errors=True)
 
 os.environ["SCM_DATA_DIR"] = os.path.join(_workspace, "data")
 os.environ["SCM_SECRETS_FILE"] = os.path.join(_workspace, "secrets.env")
-os.environ["SCM_UI_NOTES_FILE"] = os.path.join(_workspace, "ui-notes.json")
 os.environ["SCM_DISABLE_SCHEDULER"] = "1"
 os.environ["SCM_DISABLE_SIGNALS"] = "1"
 logging.getLogger("mailer").setLevel(logging.ERROR)  # "saved to the outbox" notices would drown the results

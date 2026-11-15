@@ -110,9 +110,10 @@ def call(
 
 def settle() -> None:
     """Wait until the work that requests leave for the background (looking up accounts, emails) is done."""
-    from app.api import auth
+    from app.api import auth, reports
 
     auth.after_answering.wait_until_idle()
+    reports.after_answering.wait_until_idle()
 
 
 def fresh_state() -> None:

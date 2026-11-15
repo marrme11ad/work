@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import type { User } from '../api/types'
 import Footer from '../components/Footer'
 import { LogoMark } from '../components/Logo'
+import LanguageSwitch from '../components/LanguageSwitch'
 import SoundToggle from '../components/SoundToggle'
 import { useApi } from '../hooks/useApi'
 import { useApp } from '../state/appContext'
@@ -28,6 +29,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
   const { data: dash } = useApi<{ kpis: { stockouts: number; at_risk: number } }>(`/dashboard?v=${dataVersion}`)
   const alerts = dash ? dash.kpis.stockouts + dash.kpis.at_risk : 0
   const { data: sig } = useApi<{ high: number; medium: number }>(`/signals/count?v=${dataVersion}`)
+  const { data: rep } = useApi<{ open: number }>(`/reports/count?v=${dataVersion}`)
   const important = sig ? sig.high + sig.medium : 0
   const signOut = async () => { await api.post('/auth/logout'); window.location.assign('/') } // back to the website
   const mainRef = useRef<HTMLElement>(null)
@@ -37,6 +39,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
   const count = (route: string) => {
     if (route === 'inventory' && alerts > 0) return <span className="count" aria-label={`${alerts} items need action`}>{alerts}</span>
     if (route === 'signals' && important > 0) return <span className="count" aria-label={`${important} medium or high priority signals`}>{important}</span>
+    if (route === 'reports' && rep && rep.open > 0) return <span className="count" aria-label={`${rep.open} open messages`}>{rep.open}</span>
     return null
   }
   const link = (n: (typeof NAV)[number], onClick?: () => void) => {
@@ -79,7 +82,8 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           {asOf}
           {userChip}
           <div className="flex items-center justify-between gap-2 px-1.5">
-            <SoundToggle withLabel />
+            <LanguageSwitch />
+            <SoundToggle />
             <button className="btn small ghost" onClick={signOut}><LogOut aria-hidden="true" />{signOutLabel}</button>
           </div>
         </div>
@@ -90,7 +94,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
           <a href="#/dashboard" className="brand-row !p-0">
             <LogoMark size={26} /><span className="brand">{site.product_name}</span>
           </a>
-          <SoundToggle />
+          <span className="flex items-center gap-2"><LanguageSwitch /><SoundToggle /></span>
         </header>
         {!!user.is_demo && <DemoBanner />}
         <ImportPreviewBanner />

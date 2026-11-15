@@ -7,9 +7,12 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "start": "node scripts/run_python.mjs -m uvicorn app.main:app --port 8000",
+    "start": "node scripts/start_both.mjs",
+    "start:web": "node scripts/run_python.mjs -m uvicorn app.main:app --port 8000",
+    "start:mobile": "node scripts/run_python.mjs -m uvicorn app.mobile:app --port 8001",
     "dev:backend": "node scripts/run_python.mjs -m uvicorn app.main:app --port 8000 --reload --reload-dir app",
     "dev:frontend": "npm --prefix frontend run dev",
+    "dev:mobile": "npm --prefix frontend run dev:mobile",
     "build": "npm --prefix frontend run build",
     "test": "node scripts/run_python.mjs -m unittest",
     "lint": "npm --prefix frontend run lint",

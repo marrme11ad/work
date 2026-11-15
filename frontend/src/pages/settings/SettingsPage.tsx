@@ -12,10 +12,10 @@ import TeamTab from './TeamTab'
 const TABS = [
   { id: 'profile', label: 'Profile & email' },
   { id: 'privacy', label: 'Privacy & data' },
-  { id: 'team', label: 'Team', perm: 'manageTeam' },
+  { id: 'team', label: 'Team', perm: 'viewTeam' },
   { id: 'billing', label: 'Billing', perm: 'manageBilling' },
   { id: 'locations', label: 'Locations', perm: 'manageLocations', demo: true },
-  { id: 'import', label: 'Data import', perm: 'importData' },
+  { id: 'import', label: 'Data import', perm: 'importData', demo: true },
   { id: 'organization', label: 'Organization', perm: 'manageOrg' },
 ]
 
@@ -32,7 +32,7 @@ export default function SettingsPage({ tab }: { tab: string | null }) {
              className={active === t.id ? 'active' : ''} onClick={e => { e.preventDefault(); go(`settings/${t.id}`) }}>{t.label}</a>
         ))}
       </nav>
-      {!!user!.is_demo && <div className="notice">In the demo you can change where the sample locations are. Profile, team, billing, data import and organization settings are available once you create an account.</div>}
+      {!!user!.is_demo && <div className="notice">In the demo you can import your own files and change where the locations are. Profile, team, billing and organization settings are available once you create an account.</div>}
       {active === 'profile' && <ProfileTab />}
       {active === 'privacy' && <PrivacyTab />}
       {active === 'team' && <TeamTab />}
