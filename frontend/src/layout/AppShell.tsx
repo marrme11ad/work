@@ -29,6 +29,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
   const { data: dash } = useApi<{ kpis: { stockouts: number; at_risk: number } }>(`/dashboard?v=${dataVersion}`)
   const alerts = dash ? dash.kpis.stockouts + dash.kpis.at_risk : 0
   const { data: sig } = useApi<{ high: number; medium: number }>(`/signals/count?v=${dataVersion}`)
+  const { data: rep } = useApi<{ open: number }>(`/reports/count?v=${dataVersion}`)
   const important = sig ? sig.high + sig.medium : 0
   const signOut = async () => { await api.post('/auth/logout'); window.location.assign('/') } // back to the website
   const mainRef = useRef<HTMLElement>(null)
@@ -38,6 +39,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
   const count = (route: string) => {
     if (route === 'inventory' && alerts > 0) return <span className="count" aria-label={`${alerts} items need action`}>{alerts}</span>
     if (route === 'signals' && important > 0) return <span className="count" aria-label={`${important} medium or high priority signals`}>{important}</span>
+    if (route === 'reports' && rep && rep.open > 0) return <span className="count" aria-label={`${rep.open} open messages`}>{rep.open}</span>
     return null
   }
   const link = (n: (typeof NAV)[number], onClick?: () => void) => {

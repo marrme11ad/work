@@ -14,6 +14,11 @@ const ru = (n: number, one: string, few: string, many: string) => {
 const num = (s: string) => Number(s.replace(/[^\d.-]/g, ''))
 
 export const PATTERNS: Pattern[] = [
+  // Messages from the team
+  { re: /^On hand: (.+) → (.+)$/, to: [m => `Остаток: ${m[1]} → ${m[2]}`, m => `Existencias: ${m[1]} → ${m[2]}`] },
+  { re: /^The system shows (\d+)\. Leave empty if you only want to describe the problem\.$/, to: [
+    m => `В системе сейчас ${m[1]}. Оставьте пустым, если хотите только описать проблему.`,
+    m => `El sistema muestra ${m[1]}. Déjalo vacío si solo quieres describir el problema.`] },
   // Browser-tab titles: "Dashboard · Supply Chain AI"
   { re: /^(.+) · (Supply Chain AI)$/, to: [(m, tr) => `${tr(m[1])} · ${m[2]}`, (m, tr) => `${tr(m[1])} · ${m[2]}`] },
 

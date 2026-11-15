@@ -15,8 +15,7 @@ from ..planning import adjustments, assistant, assistant_ai, cache, forecasting,
 from .dependencies import RowId, current_user, require
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
-buyers = [Depends(require("admin", "buyer"))]
-receivers = [Depends(require("admin", "warehouse", "buyer"))]
+managers = [Depends(require("admin", "manager"))]
 
 PO_STATUSES = ("draft", "ordered", "received", "cancelled")
 # Longest periods a forecast chart may ask for: days of sales history before today, and days of forecast after it
@@ -295,7 +294,7 @@ class SuggestionKeys(BaseModel):
     keys: list[Annotated[str, Field(max_length=40)]] = Field(max_length=500)
 
 
-@router.post("/purchase-orders/from-suggestions", dependencies=buyers)
+@router.post("/purchase-orders/from-suggestions", dependencies=managers)
 def create_from_suggestions(body: SuggestionKeys):
     today = forecasting.as_of().isoformat()
     wanted = {s["key"]: s for s in inventory.suggested_pos() if s["key"] in body.keys}
@@ -330,7 +329,7 @@ def _locked_po(c, po_id: int, allowed_from: set[str]) -> dict:
     return po
 
 
-@router.post("/purchase-orders/{po_id}/place", dependencies=buyers)
+@router.post("/purchase-orders/{po_id}/place", dependencies=managers)
 def place_po(po_id: RowId):
     today = forecasting.as_of()
     with get_conn() as c:
@@ -348,7 +347,7 @@ def place_po(po_id: RowId):
     return get_po(po_id)
 
 
-@router.post("/purchase-orders/{po_id}/receive", dependencies=receivers)
+@router.post("/purchase-orders/{po_id}/receive", dependencies=managers)
 def receive_po(po_id: RowId):
     received_on = forecasting.as_of().isoformat()
     with get_conn() as c:
@@ -364,7 +363,7 @@ def receive_po(po_id: RowId):
     return get_po(po_id)
 
 
-@router.post("/purchase-orders/{po_id}/cancel", dependencies=buyers)
+@router.post("/purchase-orders/{po_id}/cancel", dependencies=managers)
 def cancel_po(po_id: RowId):
     with get_conn() as c:
         _locked_po(c, po_id, {"draft", "ordered"})

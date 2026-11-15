@@ -13,7 +13,7 @@ from ..signals import monitor, places, sources, store, watch_list
 from .dependencies import RowId, current_user, require
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
-appliers = require("admin", "buyer")
+appliers = require("admin", "manager")
 admin = require("admin")
 
 

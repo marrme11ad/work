@@ -8,10 +8,11 @@ New to the project? Read this file for how to run it and where things are, `SECU
 
 | Area | How it works |
 |---|---|
-| **Accounts & roles** | Each organization gets its own separate database. Roles: **admin** (everything), **buyer** (purchase orders), **warehouse** (receiving). Admins invite people by email. |
+| **Accounts & roles** | Each organization gets its own separate database. Roles: **admin** (everything), **manager** (orders, products, prices, suppliers and stock; invites and removes employees), **employee** (view only). Admins and managers invite people by email. |
 | **Demand forecasting** | Holt-Winters model (level, damped trend, weekly seasonality), tuned per product on a 28-day backtest and shown alongside a naive baseline. Includes 80% ranges. |
 | **Inventory & reorder alerts** | Safety stock, reorder point, days of cover, projected stockout and suggested quantity for every product and location. |
-| **Daily email digest** | What's out of stock, at its reorder point or overdue, plus open market & location signals. High-priority signals are also emailed straight away to admins and buyers (at most 3 a day). One-click unsubscribe. |
+| **Daily email digest** | What's out of stock, at its reorder point or overdue, plus open market & location signals. High-priority signals are also emailed straight away to admins and managers (at most 3 a day). One-click unsubscribe. |
+| **Messages from the team** | Any member can report a shortage, damage, a delay or a wrong price, optionally with the quantity actually counted. Admins and managers get a counter and an email, apply the count with one click, or close the message with a reply. Existing buyers become managers and warehouse staff become employees. |
 | **Supplier scoring** | Built from PO history: on-time 35%, fill rate 20%, quality 20%, cost 15%, lead time 10%. Includes risk flags. |
 | **Purchase orders** | Suggested POs per supplier and destination. Draft, place, receive (updates stock) or cancel, with role checks. |
 | **Market & location signals** | Hourly checks of news (GDELT), severe weather (US National Weather Service, Open-Meteo), public holidays and factory closures, exchange rates (ECB) and fuel prices (FRED) for each location's city and each supplier country. Flags coverage spikes and suggests changes, such as more demand before a storm or extra lead time before Lunar New Year. Suggestions change forecasts and reorder points only once a buyer or admin applies them. An optional AI model (Anthropic API) can read the headlines behind news spikes. Locations are set in Settings > Locations. |

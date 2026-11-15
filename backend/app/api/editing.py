@@ -1,6 +1,6 @@
 """Changing the planning data by hand after it was imported: products, supplier costs, stock counts and suppliers.
 
-Admins and buyers may change products, costs and suppliers; warehouse staff may also correct stock counts.
+Admins and managers may change products, costs, suppliers and stock counts; employees suggest a correction through a report (api/reports.py).
 Every change works on the signed-in user's organization database, is refused in the read-only preview of an
 import (api/dependencies.py), and clears the cached plan so forecasts and reorder advice use it straight away.
 SKUs can't be changed here: imports match rows by SKU, so a changed SKU would come back as a new product.
@@ -16,8 +16,7 @@ from ..security import validation
 from .dependencies import RowId, current_user, require
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
-editors = [Depends(require("admin", "buyer"))]
-stock_editors = [Depends(require("admin", "buyer", "warehouse"))]
+editors = [Depends(require("admin", "manager"))]
 
 MAX_MONEY = 10_000_000
 MAX_QUANTITY = 1_000_000_000
@@ -84,19 +83,42 @@ class StockEdit(BaseModel):
     on_hand: int = Field(ge=0, le=MAX_QUANTITY)
 
 
-@router.put("/inventory/{product_id}/{location_id}", dependencies=stock_editors)
+def write_stock(c, product_id: int, location_id: int, on_hand: int) -> None:
+    """Set the quantity on hand inside the caller's transaction. Raises LookupError(message) if the product or
+    location doesn't exist. Used by the stock edit below and by applying an employee's report."""
+    if not row(c, "SELECT id FROM products WHERE id=?", (product_id,)):
+        raise LookupError("Product not found")
+    if not row(c, "SELECT id FROM locations WHERE id=?", (location_id,)):
+        raise LookupError("Location not found")
+    c.execute(
+        "INSERT INTO inventory (product_id, location_id, on_hand) VALUES (?, ?, ?) "
+        "ON CONFLICT(product_id, location_id) DO UPDATE SET on_hand=excluded.on_hand",
+        (product_id, location_id, on_hand),
+    )
+
+
+def write_stock(c, product_id: int, location_id: int, on_hand: int) -> None:
+    """Set the quantity on hand inside the caller's transaction. Raises LookupError(message) if the product or
+    location doesn't exist. Used by the stock edit below and by applying an employee's report."""
+    if not row(c, "SELECT id FROM products WHERE id=?", (product_id,)):
+        raise LookupError("Product not found")
+    if not row(c, "SELECT id FROM locations WHERE id=?", (location_id,)):
+        raise LookupError("Location not found")
+    c.execute(
+        "INSERT INTO inventory (product_id, location_id, on_hand) VALUES (?, ?, ?) "
+        "ON CONFLICT(product_id, location_id) DO UPDATE SET on_hand=excluded.on_hand",
+        (product_id, location_id, on_hand),
+    )
+
+
+@router.put("/inventory/{product_id}/{location_id}", dependencies=editors)
 def set_stock(product_id: RowId, location_id: RowId, body: StockEdit):
     """Correct the quantity on hand after a stock count."""
     with get_conn() as c:
-        if not row(c, "SELECT id FROM products WHERE id=?", (product_id,)):
-            raise HTTPException(404, "Product not found")
-        if not row(c, "SELECT id FROM locations WHERE id=?", (location_id,)):
-            raise HTTPException(404, "Location not found")
-        c.execute(
-            "INSERT INTO inventory (product_id, location_id, on_hand) VALUES (?, ?, ?) "
-            "ON CONFLICT(product_id, location_id) DO UPDATE SET on_hand=excluded.on_hand",
-            (product_id, location_id, body.on_hand),
-        )
+        try:
+            write_stock(c, product_id, location_id, body.on_hand)
+        except LookupError as missing:
+            raise HTTPException(404, str(missing)) from None
     cache.invalidate()
     return {"ok": True, "on_hand": body.on_hand}
 

@@ -52,7 +52,7 @@ def finish_sign_up(token: str):
     return post("/api/auth/finish-signup", dict(token=token, password=PASSWORD, accept_terms=True, confirm_age=True))
 
 
-def add_member(admin_cookies: dict, email: str, role: str = "buyer") -> dict:
+def add_member(admin_cookies: dict, email: str, role: str = "manager") -> dict:
     """Invite someone and accept the invitation. Returns the new member's session cookie."""
     invited = post("/api/users/invite", dict(email=email, role=role), cookies=admin_cookies)
     assert invited.status == 200, invited.body
@@ -167,7 +167,7 @@ class InvitationTest(unittest.TestCase):
         first = sign_up("first@example.com")
         second = sign_up("second@example.com", company="Other Company")
         self.assertEqual(
-            post("/api/users/invite", dict(email="second@example.com", role="buyer"), cookies=first).status, 200
+            post("/api/users/invite", dict(email="second@example.com", role="manager"), cookies=first).status, 200
         )
         team = call("GET", "/api/users", cookies=first).json()
         self.assertEqual([(member["email"], member["status"]) for member in team][1], ("second@example.com", "invited"))
@@ -186,15 +186,15 @@ class InvitationTest(unittest.TestCase):
     def test_a_team_only_learns_about_its_own_members(self):
         admin = sign_up("first@example.com")
         self.assertEqual(
-            post("/api/users/invite", dict(email="new@example.com", role="buyer"), cookies=admin).status, 200
+            post("/api/users/invite", dict(email="new@example.com", role="manager"), cookies=admin).status, 200
         )
         self.assertEqual(
-            post("/api/users/invite", dict(email="new@example.com", role="buyer"), cookies=admin).status, 409
+            post("/api/users/invite", dict(email="new@example.com", role="manager"), cookies=admin).status, 409
         )
 
     def test_an_invitation_works_once_and_sending_it_again_cancels_the_earlier_link(self):
         admin = sign_up("first@example.com")
-        post("/api/users/invite", dict(email="new@example.com", role="warehouse"), cookies=admin)
+        post("/api/users/invite", dict(email="new@example.com", role="employee"), cookies=admin)
         earlier = emailed_token("new@example.com", "invite")
         invitee = users.one("SELECT id FROM users WHERE email='new@example.com'")["id"]
         self.assertEqual(post(f"/api/users/{invitee}/resend", {}, cookies=admin).status, 200)
@@ -203,7 +203,7 @@ class InvitationTest(unittest.TestCase):
         self.assertEqual(post("/api/auth/accept-invite", dict(token=earlier, **accept)).status, 400)
         accepted = post("/api/auth/accept-invite", dict(token=newest, **accept))
         self.assertEqual(accepted.status, 200)
-        self.assertEqual(call("GET", "/api/auth/me", cookies=accepted.cookies).json()["role"], "warehouse")
+        self.assertEqual(call("GET", "/api/auth/me", cookies=accepted.cookies).json()["role"], "employee")
         self.assertEqual(post("/api/auth/accept-invite", dict(token=newest, **accept)).status, 400)
 
     def test_tokens_are_never_part_of_an_address(self):
@@ -257,16 +257,16 @@ class TeamRulesTest(unittest.TestCase):
     def test_an_organization_always_keeps_an_admin(self):
         admin = sign_up("first@example.com")
         own_id = user_row("first@example.com")["id"]
-        demote = call("PATCH", f"/api/users/{own_id}", headers=OWN_PAGE, cookies=admin, json_body={"role": "buyer"})
+        demote = call("PATCH", f"/api/users/{own_id}", headers=OWN_PAGE, cookies=admin, json_body={"role": "manager"})
         self.assertEqual(demote.status, 409)
         self.assertEqual(post("/api/account/delete", dict(password=PASSWORD), cookies=admin).status, 409)
         add_member(admin, "buyer@example.com")
         self.assertEqual(post("/api/account/delete", dict(password=PASSWORD), cookies=admin).status, 409)
         self.assertEqual(user_row("first@example.com")["role"], "admin")
 
-    def test_billing_and_team_pages_are_for_admins_only(self):
+    def test_billing_and_team_pages_are_for_admins_and_managers_only(self):
         admin = sign_up("first@example.com")
-        buyer = add_member(admin, "buyer@example.com")
+        buyer = add_member(admin, "employee@example.com", "employee")
         for path in ("/api/billing", "/api/users", "/api/org/export"):
             with self.subTest(path=path):
                 self.assertEqual(call("GET", path, cookies=buyer).status, 403)
@@ -423,7 +423,7 @@ class OperatorToolTest(unittest.TestCase):
     def test_a_person_is_erased_everywhere_and_a_sole_members_organization_goes_too(self):
         sign_up("ada@example.com")
         admin = sign_up("first@example.com", company="Other Company")
-        post("/api/users/invite", dict(email="ada@example.com", role="buyer"), cookies=admin)  # also waiting elsewhere
+        post("/api/users/invite", dict(email="ada@example.com", role="manager"), cookies=admin)  # also waiting elsewhere
         self.run_tool(privacy_cli.delete_user, "ada@example.com", ask=lambda prompt: " Ada@Example.com ")
         self.assertEqual(users.many("SELECT id FROM users WHERE email='ada@example.com'"), [])
         self.assertEqual([org["name"] for org in users.many("SELECT name FROM organizations")], ["Other Company"])
@@ -615,13 +615,13 @@ class UpgradeTest(unittest.TestCase):
         self.assertEqual(call("GET", "/api/auth/me", cookies=second).json()["email"], "second@example.com")
         self.assertIsNotNone(users.peek_token(reset_token, "reset"))
         # Now an address can wait as an invitation in another team, but still be active only once
-        users.create_user(user_row("second@example.com")["org_id"], "first@example.com", "buyer")
+        users.create_user(user_row("second@example.com")["org_id"], "first@example.com", "manager")
         with self.assertRaises(sqlite3.IntegrityError), users.conn() as c:
             c.execute("UPDATE users SET status='active' WHERE email='first@example.com'")
-        newest = users.create_user(user_row("first@example.com")["org_id"], "third@example.com", "buyer")
+        newest = users.create_user(user_row("first@example.com")["org_id"], "third@example.com", "manager")
         with users.conn() as c:
             c.execute("DELETE FROM users WHERE id=?", (newest,))
-        again = users.create_user(user_row("first@example.com")["org_id"], "fourth@example.com", "buyer")
+        again = users.create_user(user_row("first@example.com")["org_id"], "fourth@example.com", "manager")
         self.assertGreater(again, newest)  # the ID of a deleted user is never given to someone else
         users.init()  # running it again changes nothing
         self.assertEqual(len(users.many("SELECT id FROM users")), 4)

@@ -158,8 +158,8 @@ const STEPS: { icon: LucideIcon; title: string; body: string }[] = [
 const FAQ = [
   ['Do I need clean, perfectly formatted spreadsheets?', 'No. Any .csv or .xlsx works, with any file names: title rows, semicolon or tab separators, currency symbols and common date formats are all handled. You check the matching before anything is imported, and the latest import can be undone for 14 days.'],
   ['How accurate are the forecasts?', 'For every product, Holt-Winters and linear regression are fitted without the last 28 days and then compared with what really sold, next to a seasonal-naive baseline. The app shows each model’s WAPE, MAE and RMSE and uses the more accurate one, so you can see where to trust the forecast.'],
-  ['Does the app place orders with my suppliers?', 'No. It suggests purchase orders and keeps track of them. A buyer or admin reviews, places and receives each order, and nothing is sent to suppliers automatically.'],
-  ['What do signals change?', 'Nothing on their own. A signal such as a storm warning comes with a suggested change to demand or lead time. It only affects forecasts and reorder points once a buyer or admin applies it.'],
+  ['Does the app place orders with my suppliers?', 'No. It suggests purchase orders and keeps track of them. A manager or admin reviews, places and receives each order, and nothing is sent to suppliers automatically.'],
+  ['What do signals change?', 'Nothing on their own. A signal such as a storm warning comes with a suggested change to demand or lead time. It only affects forecasts and reorder points once a manager or admin applies it.'],
   ['Can I try it without my own data?', 'Yes. The demo opens a private sample company that is deleted after 24 hours, and you can upload your own files into it. Every new account also starts with sample data.'],
 ]
 
@@ -250,7 +250,7 @@ export default function Home() {
           </article>
           <article className="feature">
             <header><Radar aria-hidden="true" /><h3>Market &amp; location signals</h3></header>
-            <p>News spikes, severe weather, holidays, exchange rates and fuel prices come with a suggested change to demand or lead time. Nothing changes until a buyer applies it.</p>
+            <p>News spikes, severe weather, holidays, exchange rates and fuel prices come with a suggested change to demand or lead time. Nothing changes until a manager applies it.</p>
             <table className="mini-table">
               <tbody>
                 <tr><td><span className="sev high" />Storm warning</td><td>Demand +15%</td></tr>
@@ -267,7 +267,7 @@ export default function Home() {
           <article className="feature">
             <header><ShieldCheck aria-hidden="true" /><h3>Your data stays yours</h3></header>
             <p>Each organization has its own separate database. Export or delete everything at any time.</p>
-            <ul className="tick-list"><li>Separate database per company</li><li>Roles for admins, buyers and warehouse staff</li></ul>
+            <ul className="tick-list"><li>Separate database per company</li><li>Roles for admins, managers and employees</li></ul>
           </article>
         </div>
       </section>

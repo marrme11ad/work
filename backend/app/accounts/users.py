@@ -27,7 +27,9 @@ from . import passwords
 
 log = logging.getLogger("accounts")
 CENTRAL_DB = DATA_DIR / "app.db"
-ROLES = ("admin", "buyer", "warehouse")
+ROLES = ("admin", "manager", "employee")
+REPORT_CATEGORIES = ("shortage", "damage", "delay", "price", "other")
+REPORT_STATUSES = ("open", "applied", "resolved", "rejected")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS organizations (
@@ -71,7 +73,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL COLLATE NOCASE,
     name TEXT NOT NULL DEFAULT '',
     password_hash TEXT,
-    role TEXT NOT NULL CHECK (role IN ('admin', 'buyer', 'warehouse')),
+    role TEXT NOT NULL CHECK (role IN ('admin', 'manager', 'employee')),
     status TEXT NOT NULL CHECK (status IN ('active', 'invited')),
     created_at TEXT NOT NULL,
     email_alerts INTEGER NOT NULL DEFAULT 1,
@@ -126,6 +128,29 @@ CREATE TABLE IF NOT EXISTS privacy_requests (
     verified_at TEXT,
     completed_at TEXT
 );
+
+-- Messages from members to the people who run the organization (a shortage, damage, a delay, a wrong price).
+-- Kept here and not in the organization's own database, because an undone import or the sample data replaces
+-- that whole file. The author's name is not copied: it is read from `users`, so it goes when the account does.
+CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    category TEXT NOT NULL CHECK (category IN ('shortage', 'damage', 'delay', 'price', 'other')),
+    message TEXT NOT NULL,
+    product_id INTEGER,
+    location_id INTEGER,
+    po_id INTEGER,
+    subject TEXT NOT NULL DEFAULT '',
+    proposed_on_hand INTEGER,
+    on_hand_before INTEGER,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'applied', 'resolved', 'rejected')),
+    reply TEXT NOT NULL DEFAULT '',
+    decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decided_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reports_by_status ON reports(org_id, status, id);
 """
 
 
@@ -203,31 +228,72 @@ ORGANIZATION_COLUMNS_ADDED_LATER = (
 )
 
 
-def _rebuild_users_table_if_old() -> None:
-    """Run REBUILD_USERS_TABLE once on a database that still has the old users table."""
+# Second upgrade: the roles were admin / buyer / warehouse and became admin / manager / employee.
+# Buyers become managers and warehouse staff become employees. Same rebuild, same care.
+REBUILD_USERS_TABLE_NEW_ROLES = """
+BEGIN IMMEDIATE;
+CREATE TABLE users_rebuilt (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    org_id INTEGER NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    email TEXT NOT NULL COLLATE NOCASE,
+    name TEXT NOT NULL DEFAULT '',
+    password_hash TEXT,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'manager', 'employee')),
+    status TEXT NOT NULL CHECK (status IN ('active', 'invited')),
+    created_at TEXT NOT NULL,
+    email_alerts INTEGER NOT NULL DEFAULT 1,
+    unsubscribe_token TEXT NOT NULL UNIQUE,
+    last_digest_date TEXT
+);
+INSERT INTO users_rebuilt
+    (id, org_id, email, name, password_hash, role, status, created_at, email_alerts, unsubscribe_token,
+     last_digest_date)
+    SELECT id, org_id, email, name, password_hash,
+           CASE role WHEN 'buyer' THEN 'manager' WHEN 'warehouse' THEN 'employee' ELSE role END,
+           status, created_at, email_alerts, unsubscribe_token, last_digest_date
+    FROM users;
+DROP TABLE users;
+ALTER TABLE users_rebuilt RENAME TO users;
+"""
+
+
+def _rebuild_users_table(run_script, is_needed, what: str) -> None:
+    """Run one of the rebuild scripts above (`run_script(connection)`) if `is_needed(sql of the users table)` says the table is out of date."""
     c = sqlite3.connect(CENTRAL_DB, isolation_level=None)  # we start and end the transaction ourselves
     try:
         table = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
-        if table is None or "AUTOINCREMENT" in table[0]:
+        if table is None or not is_needed(table[0]):
             return
         # Sessions, links and consents point at users. With the links between tables enforced, dropping
         # the old table would delete them all, so enforcement is paused for this one connection and the
         # links are checked again before anything is saved.
         c.execute("PRAGMA foreign_keys = OFF")
         if c.execute("PRAGMA foreign_keys").fetchone()[0] != 0:
-            raise RuntimeError("Could not prepare the users table upgrade")
+            raise RuntimeError(f"Could not prepare the {what}")
         try:
-            c.executescript(REBUILD_USERS_TABLE)
+            run_script(c)
             if c.execute("PRAGMA foreign_key_check").fetchall():
-                raise RuntimeError("The users table upgrade would break links between tables")
+                raise RuntimeError(f"The {what} would break links between tables")
             c.execute("COMMIT")
         except Exception:
             if c.in_transaction:
                 c.execute("ROLLBACK")  # the database is left exactly as it was
             raise
-        log.info("Upgraded the users table")
+        log.info("Ran the %s", what)
     finally:
         c.close()
+
+
+def _rebuild_users_tables_if_old() -> None:
+    """Bring the users table up to date, one upgrade after the other."""
+    _rebuild_users_table(
+        lambda c: c.executescript(REBUILD_USERS_TABLE), lambda sql: "AUTOINCREMENT" not in sql, "users table upgrade"
+    )
+    _rebuild_users_table(
+        lambda c: c.executescript(REBUILD_USERS_TABLE_NEW_ROLES),
+        lambda sql: "'buyer'" in sql,
+        "users table role upgrade",
+    )
 
 
 def init() -> None:
@@ -238,7 +304,7 @@ def init() -> None:
         for column, add_column in ORGANIZATION_COLUMNS_ADDED_LATER:
             if column not in existing:
                 c.execute(add_column)
-    _rebuild_users_table_if_old()
+    _rebuild_users_tables_if_old()
     with conn() as c:
         c.executescript(USER_INDEXES)
 
@@ -489,13 +555,17 @@ def change_role(org_id: int, user_id: int, new_role: str) -> None:
         c.execute("UPDATE users SET role=? WHERE id=?", (new_role, user_id))
 
 
-def remove_member(org_id: int, user_id: int) -> None:
-    """Remove someone else from the organization. Their sessions and unused links go with them."""
+def remove_member(org_id: int, user_id: int, by_role: str = "admin") -> None:
+    """Remove someone else from the organization. Their sessions and unused links go with them.
+
+    A manager may only remove employees; the check is inside the transaction with the others."""
     with conn() as c:
         c.execute("BEGIN IMMEDIATE")
         member = c.execute("SELECT role, status FROM users WHERE id=? AND org_id=?", (user_id, org_id)).fetchone()
         if not member:
             raise NotFound("User not found")
+        if by_role != "admin" and member["role"] != "employee":
+            raise RuleBroken("Managers can only remove employees")
         if member["role"] == "admin" and member["status"] == "active" and _active_admins(c, org_id) <= 1:
             raise RuleBroken("There must be at least one admin")
         c.execute("DELETE FROM users WHERE id=?", (user_id,))

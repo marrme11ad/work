@@ -17,6 +17,7 @@ import Dashboard from './pages/app/Dashboard'
 import Forecast from './pages/app/Forecast'
 import Inventory from './pages/app/Inventory'
 import PurchaseOrders from './pages/app/PurchaseOrders'
+import Reports from './pages/app/Reports'
 import Signals from './pages/app/Signals'
 import Suppliers from './pages/app/Suppliers'
 import { LegalPage } from './pages/legal'
@@ -158,6 +159,7 @@ export default function App() {
       case 'suppliers': return <Suppliers supplierId={param ? Number(param) : null} key={dataVersion} />
       case 'signals': return <Signals onChange={() => setDataVersion(v => v + 1)} />
       case 'orders': return <PurchaseOrders key={dataVersion} onChange={() => setDataVersion(v => v + 1)} />
+      case 'reports': return <Reports onChange={() => setDataVersion(v => v + 1)} />
       case 'assistant': return <Assistant />
       case 'settings': return <SettingsPage tab={param ?? null} />
       default: return <Dashboard key={dataVersion} />

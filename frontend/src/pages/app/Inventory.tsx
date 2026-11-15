@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react'
 import type { Rec, Status } from '../../api/types'
 import { StatusBadge } from '../../components/Badges'
+import ReportDialog from '../../components/ReportDialog'
 import StockCell from '../../components/StockCell'
 import { STATUS_LIST, statusLabel } from '../../utils/labels'
 import { LinkRow } from '../../components/LinkRow'
@@ -99,7 +100,9 @@ export default function Inventory() {
                   {r.signal_notes.length > 0 && <div className="sig-note"><a href="#/signals">&#x25CE; Adjusted by signals</a>: {r.signal_notes.join('; ')}</div>}</td>
                 <td>{r.location}</td>
                 <td className="num"><StockCell productId={r.product_id} locationId={r.location_id} value={r.on_hand}
-                                               canEdit={can(user, 'editStock')} onSaved={reload} /></td>
+                                               canEdit={can(user, 'editStock')} onSaved={reload} />
+                  {!can(user, 'editStock') && <ReportDialog small buttonLabel="Report" productId={r.product_id} locationId={r.location_id}
+                    subject={`${r.name} · ${r.location}`} onHand={r.on_hand} />}</td>
                 <td className="num">{r.on_order || DASH}</td>
                 <td className="num">{r.avg_daily_demand}</td>
                 <td className="num">{r.days_of_cover ?? INFINITY}</td>

@@ -3,6 +3,12 @@ import type { SignalKind, Status } from '../api/types'
 import { ICON } from './symbols'
 
 // `ink` keeps the icon glyph legible on light status colours (white on yellow/orange fails contrast)
+import type { ReportCategory } from '../api/types'
+
+export const CATEGORY_LABEL: Record<ReportCategory, string> = {
+  shortage: 'Shortage', damage: 'Damage or defect', delay: 'Delay', price: 'Wrong price', other: 'Other',
+}
+
 export const STATUS: Record<Status, { label: string; color: string; icon: string; ink?: string }> = {
   stockout: { label: 'Stockout', color: 'var(--critical)', icon: ICON.cross },
   critical: { label: 'Critical', color: 'var(--pink)', icon: '!' },

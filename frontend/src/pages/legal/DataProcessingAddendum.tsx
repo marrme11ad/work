@@ -61,8 +61,11 @@ export default function DataProcessingAddendum() {
           </td></tr>
           <tr><th scope="row">Personal data</th><td>
             <ul>
-              <li><b>Member accounts:</b> name, work email, role (admin, buyer or warehouse), whether the invitation has been accepted, when the
+              <li><b>Member accounts:</b> name, work email, role (admin, manager or employee), whether the invitation has been accepted, when the
                 account was created, and whether stock-alert emails are on.</li>
+              <li><b>Member messages:</b> the text a member writes to the organization's managers (a shortage, damage, a delay or a price
+                problem), the product, location or order it concerns, a counted quantity if given, who wrote it, who answered and when.
+                They are deleted with the organization, and an author's name is removed from them when that account is deleted.</li>
               <li><b>Suppliers:</b> name, country and an optional contact email, along with lead times, minimum order values and costs.</li>
               <li><b>Purchase orders:</b> supplier, location, dates, quantities, costs and an optional free-text note.</li>
               <li><b>Products, sales, inventory and locations:</b> SKUs, product names, categories, prices, stock levels, daily sales quantities, and
@@ -160,9 +163,8 @@ export default function DataProcessingAddendum() {
             Sessions expire after 14 days, invitations after 72 hours, sign-up links after 24 hours and password resets after 1 hour. An account
             becomes active only after its owner opens the link sent to its email address. Page scripts can't read the session cookie, and browsers
             don't send it with other sites' forms or background requests. Sign-in attempts, emailed links and outgoing emails are rate-limited.</td></tr>
-          <tr><td>Access by role</td><td>Every request is checked on the server against the user's role. Only admins can invite or remove users, change
-            roles, import data, manage billing, and export or delete the organization. Creating, placing and cancelling purchase orders needs the admin
-            or buyer role.</td></tr>
+          <tr><td>Access by role</td><td>Every request is checked on the server against the user's role. Only admins can change roles, invite managers or admins, import data, manage billing, and export or delete the
+            organization. Managers can invite and remove employees and manage purchase orders and stock; employees can view data and send messages.</td></tr>
           <tr><td>Separation between customers</td><td>Each organization's business data is kept in its own database file. Each request opens only the
             signed-in user's organization file, so one customer's queries can't reach another's data. Deleting an organization removes its file.</td></tr>
           <tr><td>Web application protections</td><td>Changes through the API need a request header that other websites can't send, which blocks

@@ -12,7 +12,7 @@ import TeamTab from './TeamTab'
 const TABS = [
   { id: 'profile', label: 'Profile & email' },
   { id: 'privacy', label: 'Privacy & data' },
-  { id: 'team', label: 'Team', perm: 'manageTeam' },
+  { id: 'team', label: 'Team', perm: 'viewTeam' },
   { id: 'billing', label: 'Billing', perm: 'manageBilling' },
   { id: 'locations', label: 'Locations', perm: 'manageLocations', demo: true },
   { id: 'import', label: 'Data import', perm: 'importData', demo: true },

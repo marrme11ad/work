@@ -93,7 +93,17 @@ export interface ChatReply {
   source?: 'ai' | 'rules'
 }
 
-export type Role = 'admin' | 'buyer' | 'warehouse'
+export type Role = 'admin' | 'manager' | 'employee'
+
+export type ReportCategory = 'shortage' | 'damage' | 'delay' | 'price' | 'other'
+export type ReportStatus = 'open' | 'applied' | 'resolved' | 'rejected'
+/** A message from a member to the admins and managers. */
+export interface Report {
+  id: number; category: ReportCategory; message: string; status: ReportStatus; reply: string; subject: string
+  product_id: number | null; location_id: number | null; po_id: number | null
+  proposed_on_hand: number | null; on_hand_before: number | null
+  created_by: number | null; author: string; decided_by_name: string | null; decided_at: string | null; created_at: string
+}
 
 export interface User {
   id: number; org_id: number; email: string; name: string; role: Role; status: string

@@ -62,13 +62,13 @@ class EditingTest(unittest.TestCase):
             self.api("PATCH", f"/api/suppliers/{supplier['id']}", {"contact_email": "not an email"}).status, 422
         )
 
-    def test_warehouse_staff_may_correct_stock_but_not_products(self):
+    def test_employees_cannot_change_stock_or_products(self):
         users_row = users.one("SELECT org_id FROM users WHERE email=?", ("owner@example.com",))
         with users.conn() as c:
-            c.execute("UPDATE users SET role='warehouse' WHERE org_id=?", (users_row["org_id"],))
+            c.execute("UPDATE users SET role='employee' WHERE org_id=?", (users_row["org_id"],))
         rec = self.api("GET", "/api/inventory").json()[0]
         self.assertEqual(
-            self.api("PUT", f"/api/inventory/{rec['product_id']}/{rec['location_id']}", {"on_hand": 1}).status, 200
+            self.api("PUT", f"/api/inventory/{rec['product_id']}/{rec['location_id']}", {"on_hand": 1}).status, 403
         )
         self.assertEqual(self.api("PATCH", f"/api/products/{rec['product_id']}", {"price": 1}).status, 403)
 

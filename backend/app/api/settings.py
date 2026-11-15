@@ -26,6 +26,7 @@ log = logging.getLogger("settings")
 
 router = APIRouter(prefix="/api")
 admin = require("admin")
+team = require("admin", "manager")  # managers run the team of employees; only admins touch roles and other managers
 demo_off = [Depends(no_demo)]  # email, payments, team and AI help are off in the demo; data import works there
 
 
@@ -65,6 +66,10 @@ def export_my_data(user: dict = Depends(current_user)):
         consents=users.many(
             "SELECT kind, version, granted, created_at FROM consents WHERE user_id=? ORDER BY id", (user["id"],)
         ),
+        reports_written=users.many(
+            "SELECT category, message, subject, status, reply, created_at FROM reports WHERE created_by=? ORDER BY id",
+            (user["id"],),
+        ),
         active_sessions=users.one("SELECT COUNT(*) AS n FROM sessions WHERE user_id=?", (user["id"],))["n"],
         note="Business data your organization uploaded (products, sales, suppliers) can be exported by an admin "
         "from Settings > Organization.",
@@ -97,7 +102,7 @@ def delete_my_account(body: ConfirmPassword, user: dict = Depends(current_user))
 
 
 @router.get("/users")
-def list_users(user: dict = Depends(admin)):
+def list_users(user: dict = Depends(team)):
     return users.many(
         "SELECT id, email, name, role, status, created_at FROM users WHERE org_id=? ORDER BY id", (user["org_id"],)
     )
@@ -129,7 +134,7 @@ def _send_invite(user: dict, invitee_id: int, email: str, role: str) -> None:
 
 
 @router.post("/users/invite", dependencies=demo_off)
-def invite(body: Invite, user: dict = Depends(admin)):
+def invite(body: Invite, user: dict = Depends(team)):
     """Invite an address to this team.
 
     The only thing an admin can learn here is what is already in their own team. Whether the address
@@ -137,6 +142,8 @@ def invite(body: Invite, user: dict = Depends(admin)):
     either way, and only the person who receives it finds out (see auth.accept_invite)."""
     if body.role not in ROLES:
         raise HTTPException(422, "Unknown role")
+    if user["role"] != "admin" and body.role != "employee":
+        raise HTTPException(403, "Managers can only invite employees")
     email = validation.email(body.email)
     rate_limiting.emails_per_recipient.check(f"invitations sent by user {user['id']}")
     rate_limiting.emails_per_recipient.check(email)
@@ -150,10 +157,12 @@ def invite(body: Invite, user: dict = Depends(admin)):
 
 
 @router.post("/users/{user_id}/resend", dependencies=demo_off)
-def resend_invite(user_id: RowId, user: dict = Depends(admin)):
+def resend_invite(user_id: RowId, user: dict = Depends(team)):
     invitee = users.one("SELECT * FROM users WHERE id=? AND org_id=? AND status='invited'", (user_id, user["org_id"]))
     if not invitee:
         raise HTTPException(404, "No pending invitation for this user")
+    if user["role"] != "admin" and invitee["role"] != "employee":
+        raise HTTPException(403, "Managers can only invite employees")
     rate_limiting.emails_per_recipient.check(f"invitations sent by user {user['id']}")
     rate_limiting.emails_per_recipient.check(invitee["email"])
     _send_invite(user, invitee["id"], invitee["email"], invitee["role"])
@@ -183,10 +192,10 @@ def change_role(user_id: RowId, body: RoleChange, user: dict = Depends(admin)):
 
 
 @router.delete("/users/{user_id}", dependencies=demo_off)
-def remove_user(user_id: RowId, user: dict = Depends(admin)):
+def remove_user(user_id: RowId, user: dict = Depends(team)):
     if user_id == user["id"]:
         raise HTTPException(409, "To remove yourself, delete your account in Settings > Privacy")
-    return _team_change(users.remove_member, user["org_id"], user_id)
+    return _team_change(users.remove_member, user["org_id"], user_id, user["role"])
 
 
 # ---------------------------------------------------------------- billing (admin)
@@ -543,6 +552,10 @@ EXPORT_QUERIES = {
     "adjustments": "SELECT * FROM adjustments",
     "signal_runs": "SELECT * FROM signal_runs",
 }
+REPORT_EXPORT = (
+    "SELECT id, created_by, category, message, product_id, location_id, po_id, subject, proposed_on_hand, "
+    "on_hand_before, status, reply, decided_by, decided_at, created_at FROM reports WHERE org_id=? ORDER BY id"
+)
 
 
 class AiAssistantBody(BaseModel):
@@ -569,6 +582,7 @@ def export_org(user: dict = Depends(admin)):
     data["members"] = users.many(
         "SELECT email, name, role, status, created_at FROM users WHERE org_id=?", (user["org_id"],)
     )
+    data["reports"] = users.many(REPORT_EXPORT, (user["org_id"],))
     return dict(exported_at=iso(now()), organization=user["org_name"], data=data)
 
 

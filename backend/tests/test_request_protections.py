@@ -233,7 +233,7 @@ class AccessControlTest(unittest.TestCase):
         self.assertEqual(call("DELETE", f"/api/users/{other_user}", headers=OWN_PAGE, cookies=first).status, 404)
         self.assertEqual(
             call(
-                "PATCH", f"/api/users/{other_user}", headers=OWN_PAGE, cookies=first, json_body={"role": "warehouse"}
+                "PATCH", f"/api/users/{other_user}", headers=OWN_PAGE, cookies=first, json_body={"role": "employee"}
             ).status,
             404,
         )
