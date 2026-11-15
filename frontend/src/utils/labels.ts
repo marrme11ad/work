@@ -11,10 +11,10 @@ export const CATEGORY_LABEL: Record<ReportCategory, string> = {
 
 export const STATUS: Record<Status, { label: string; color: string; icon: string; ink?: string }> = {
   stockout: { label: 'Stockout', color: 'var(--critical)', icon: ICON.cross },
-  critical: { label: 'Critical', color: 'var(--pink)', icon: '!' },
-  reorder: { label: 'Reorder', color: 'var(--serious)', icon: ICON.refresh, ink: '#0b0b0b' },
-  on_order: { label: 'Covered by PO', color: 'var(--accent-3)', icon: ICON.arrowRight },
-  overstock: { label: 'Overstock', color: 'var(--warning)', icon: ICON.triangleUp, ink: '#0b0b0b' },
+  critical: { label: 'Critical', color: 'var(--serious)', icon: '!' },
+  reorder: { label: 'Reorder', color: 'var(--warning)', icon: ICON.refresh, ink: '#0b0b0b' },
+  on_order: { label: 'Covered by PO', color: 'var(--accent-2)', icon: ICON.arrowRight },
+  overstock: { label: 'Overstock', color: 'var(--neutral)', icon: ICON.triangleUp },
   ok: { label: 'Healthy', color: 'var(--good)', icon: ICON.check },
 }
 

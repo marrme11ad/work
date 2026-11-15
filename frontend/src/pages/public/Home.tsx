@@ -103,7 +103,7 @@ function ReorderCalculator() {
   const cover = Math.floor(onHand / daily)
   const orderIn = Math.max(0, Math.floor((onHand - rop) / daily))
   const max = Math.max(rop, onHand) * 1.15
-  const status = onHand <= safety ? ['Critical', 'var(--critical)'] : onHand <= rop ? ['Reorder now', 'var(--orange)'] : ['Healthy', 'var(--good)']
+  const status = onHand <= safety ? ['Critical', 'var(--critical)'] : onHand <= rop ? ['Reorder now', 'var(--serious)'] : ['Healthy', 'var(--good)']
 
   const slider = (id: string, label: string, value: number, set: (n: number) => void, min: number, maxV: number, step: number, unit: string) => (
     <div className="calc-field">
@@ -130,6 +130,7 @@ function ReorderCalculator() {
         <div className="stock-meter" aria-hidden="true">
           <span className="seg lead" style={{ width: `${(leadDemand / max) * 100}%` }}><i>Lead-time demand</i></span>
           <span className="seg safety" style={{ width: `${(safety / max) * 100}%` }}><i>Safety</i></span>
+          <span className="rop" style={{ left: `${(rop / max) * 100}%` }}><i>Reorder point</i></span>
           <span className="marker" style={{ left: `${Math.min(100, (onHand / max) * 100)}%` }}><i>On hand</i></span>
         </div>
         <dl className="calc-math">
@@ -169,9 +170,6 @@ const FAQ = [
   ['Can I try it without my own data?', 'Yes. The demo opens a private sample company that is deleted after 24 hours, and you can upload your own files into it. Every new account also starts with sample data.'],
 ]
 
-// The site routes by the address's #fragment, so in-page jumps scroll instead of changing the address
-const showHow = () => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-
 export default function Home() {
   const { site, user, go } = useApp()
 
@@ -182,7 +180,7 @@ export default function Home() {
         <div className="hero-grid">
           <div className="hero-copy">
             <p className="eyebrow">Supply chain planning for retail &amp; distribution</p>
-            <h1 className="display">Reorder the right stock before it runs out.</h1>
+            <h1 className="display">Reorder the right stock before it runs out</h1>
             <p className="hero-lead">
               {site.product_name} forecasts demand for every product and location from your sales history, flags what is about to
               run out, and drafts purchase orders using your suppliers&rsquo; measured delivery performance.
@@ -191,7 +189,6 @@ export default function Home() {
               {user
                 ? <button className="btn primary large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
                 : <><button className="btn primary large" onClick={() => go('signup')}>Start with sample data<ArrowRight aria-hidden="true" /></button><DemoButton className="btn large" /></>}
-              <button type="button" className="btn large ghost" onClick={showHow}>How it works</button>
             </div>
             <dl className="hero-facts">
               <div><dt>Forecast models</dt><dd>Holt-Winters &middot; Linear regression</dd></div>
@@ -231,7 +228,7 @@ export default function Home() {
       <section className="section" aria-labelledby="features-title">
         <div className="section-head">
           <p className="eyebrow">What it does</p>
-          <h2 id="features-title" className="display-2">Everything a buyer needs, in one place</h2>
+          <h2 id="features-title" className="display-2">Forecasts, reorder points and suppliers in one place</h2>
         </div>
         <div className="feature-grid">
           <article className="feature wide">
@@ -327,7 +324,7 @@ export default function Home() {
       {/* Call to action */}
       <section className="section">
         <div className="cta-band">
-          <h2 className="display-2">Plan purchasing with data, not guesswork.</h2>
+          <h2 className="display-2">Plan purchasing with data, not guesswork</h2>
           <p>Start with sample data, then import your own when you&rsquo;re ready.</p>
           <div className="hero-ctas justify-center">
             <button className="btn large cta-white" onClick={() => go(user ? 'dashboard' : 'signup')}>{user ? 'Open the app' : 'Create an account'}<ArrowRight aria-hidden="true" /></button>

@@ -67,7 +67,7 @@ export function ForecastChart({ height = 220 }: { height?: number }) {
 
 /** Days of cover per item, as horizontal bars against the reorder point. */
 export function CoverBars({ items, height = 190 }: { items: { name: string; days: number }[]; height?: number }) {
-  const color = (d: number) => (d <= 0 ? 'var(--critical)' : d < 14 ? 'var(--orange)' : 'var(--good)')
+  const color = (d: number) => (d <= 0 ? 'var(--critical)' : d < 14 ? 'var(--serious)' : 'var(--good)')
   // names are translated here: the chart splits long names over two lines, which the page translator can't match
   const data = items.map(i => ({ ...i, name: t(i.name), shown: Math.max(0.6, i.days) }))
   return (
@@ -77,7 +77,7 @@ export function CoverBars({ items, height = 190 }: { items: { name: string; days
         <XAxis type="number" tick={AXIS} stroke="var(--axis)" tickLine={false} unit=" d" domain={[0, 40]} />
         <YAxis type="category" dataKey="name" tick={{ ...AXIS, fill: 'var(--text-2)' }} axisLine={false} tickLine={false} width={124} />
         <Tooltip formatter={(_v: number, _n: string, p: { payload?: { days: number } }) => [`${p.payload?.days ?? 0} ${t('days')}`, t('Days of cover')]} contentStyle={TIP} cursor={{ fill: 'var(--surface-2)' }} />
-        <ReferenceLine x={14} stroke="var(--text)" strokeOpacity={0.45} strokeDasharray="4 3" label={{ value: t('Reorder point'), fill: 'var(--muted)', fontSize: 10.5, position: 'top' }} />
+        <ReferenceLine x={14} stroke="var(--text)" strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="4 3" label={{ value: t('Reorder point'), fill: 'var(--muted)', fontSize: 10.5, position: 'top' }} />
         <Bar dataKey="shown" barSize={12} radius={[0, 3, 3, 0]} isAnimationActive={false}>
           {data.map(i => <Cell key={i.name} fill={color(i.days)} />)}
         </Bar>
@@ -119,7 +119,7 @@ export function AccuracyBars({ height = 200 }: { height?: number }) {
         <Tooltip contentStyle={TIP} cursor={{ fill: 'var(--surface-2)' }} />
         <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, color: 'var(--text-2)' }} />
         <Bar dataKey="mae" name={t('MAE (units/day)')} fill="var(--accent)" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Bar dataKey="rmse" name={t('RMSE (units/day)')} fill="var(--accent-3)" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="rmse" name={t('RMSE (units/day)')} fill="#b9c0cc" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   )

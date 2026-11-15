@@ -24,7 +24,7 @@ export default function PublicShell({ page, fullBleed = false }: { page: ReactNo
               ? <a href={APP_PATH} className="btn primary small">Open the app</a>
               : <>
                   <a href="#/login">Sign in</a>
-                  <span className="max-md:hidden"><DemoButton className="btn small" /></span>
+                  <span className="max-md:hidden"><DemoButton className="btn small ghost" /></span>
                   <a href="#/signup" className="btn primary small">Create account</a>
                 </>}
             <LanguageSwitch />

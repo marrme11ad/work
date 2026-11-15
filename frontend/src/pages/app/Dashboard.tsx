@@ -1,6 +1,6 @@
 // Dashboard: a strip of key figures, then "needs you today" next to the revenue chart, then stock status
 // across all item-locations and the most urgent alerts.
-import { AlertTriangle, ArrowRight, Boxes, FileUp, MessageCircleQuestion, CircleCheck, ClipboardList, Clock, PackageX, Radar, ShoppingCart, TrendingDown, TrendingUp, Truck, Wallet, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Boxes, FileUp, MessageCircleQuestion, CircleCheck, Clock, PackageX, Radar, ShoppingCart, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Area, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Rec, SignalsOverview, Status } from '../../api/types'
@@ -46,17 +46,16 @@ function RevenueTooltip({ active, payload, label }: { active?: boolean; payload?
   )
 }
 
-function Kpi({ icon: Icon, tone, label, value, format, hint, href }:
-  { icon: LucideIcon; tone: string; label: string; value: number; format?: (n: number) => string; hint: ReactNode; href?: string }) {
+function Kpi({ label, value, format, hint, href }:
+  { label: string; value: number; format?: (n: number) => string; hint: ReactNode; href?: string }) {
   const body = (
     <>
-      <div className="kpi-icon" style={toneVar(tone)}><Icon aria-hidden="true" /></div>
       <div className="label">{label}</div>
       <div className="value"><CountUp value={value} format={format} /></div>
       <div className="hint">{hint}</div>
     </>
   )
-  return href ? <a className="card kpi link-card" href={href} style={toneVar(tone)}>{body}</a> : <div className="card kpi" style={toneVar(tone)}>{body}</div>
+  return href ? <a className="card kpi link-card" href={href}>{body}</a> : <div className="card kpi">{body}</div>
 }
 
 /** One line of the "needs you today" list. */
@@ -66,7 +65,7 @@ function Action({ icon: Icon, tone, href, title, detail }: { icon: LucideIcon; t
       <a href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2.5 text-foreground no-underline transition-colors hover:bg-muted">
         <span className="kpi-icon !m-0 !h-9 !w-9 flex-none" style={toneVar(tone)}><Icon aria-hidden="true" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold leading-snug">{title}</span>
+          <span className="block font-medium leading-snug">{title}</span>
           {detail && <span className="block truncate text-[12.5px] text-muted-foreground">{detail}</span>}
         </span>
         <ArrowRight aria-hidden="true" className="h-4 w-4 flex-none text-muted-foreground transition-transform group-hover:translate-x-0.5" />
@@ -79,11 +78,6 @@ const ALERT_COLUMNS: SortColumns<Rec> = {
   status: r => ({ stockout: 0, critical: 1, reorder: 2, on_order: 3, overstock: 4, ok: 5 } as const)[r.status], product: r => r.name,
   location: r => r.location, on_hand: r => r.on_hand, days: r => r.days_of_cover, demand: r => r.avg_daily_demand,
   qty: r => r.order_qty, supplier: r => r.supplier,
-}
-
-function greeting() {
-  const h = new Date().getHours()
-  return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
 export default function Dashboard() {
@@ -106,8 +100,8 @@ export default function Dashboard() {
     <>
       <div className="page-head hello">
         <div>
-          <p className="eyebrow !mb-2">Dashboard &middot; data as of {shortDate(data.as_of)}</p>
-          <h1>{greeting()}{user?.name ? `, ${user.name.split(' ')[0]}` : ''}</h1>
+          <p className="eyebrow !mb-2">Data as of {shortDate(data.as_of)}</p>
+          <h1>Dashboard</h1>
           <p className="sub">
             {actionCount
               ? <>You have <b className="text-foreground">{`${actionCount} thing${actionCount === 1 ? '' : 's'}`}</b> to look at today. Here&rsquo;s your stock health across every location.</>
@@ -127,16 +121,16 @@ export default function Dashboard() {
 
       {/* On wide screens the key figures and the two cards below share one five-column grid, so their edges line up */}
       <div className="grid kpis xl:grid-cols-5">
-        <Kpi icon={growth >= 0 ? TrendingUp : TrendingDown} tone="var(--pink)" label="Revenue forecast, next 30 days"
+        <Kpi label="Revenue forecast, next 30 days"
              value={k.revenue_next_30} format={compactMoney}
              hint={<span className={growth >= 0 ? 'text-[var(--good-text)] font-semibold' : 'text-critical font-semibold'}>{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% <span className="font-normal text-muted-foreground">vs last 30 days</span></span>} />
-        <Kpi icon={AlertTriangle} tone="var(--critical)" label="Items needing action" value={k.stockouts + k.at_risk} href="#/inventory"
+        <Kpi label="Items needing action" value={k.stockouts + k.at_risk} href="#/inventory"
              hint={<>{k.stockouts} out of stock &middot; {k.at_risk} at risk</>} />
-        <Kpi icon={Wallet} tone="var(--accent)" label="Inventory value (at cost)" value={k.inventory_value} format={compactMoney}
+        <Kpi label="Inventory value (at cost)" value={k.inventory_value} format={compactMoney}
              hint={<>{k.overstock} overstocked item-locations</>} />
-        <Kpi icon={ClipboardList} tone="var(--accent-3)" label="Open purchase orders" value={k.open_pos} href="#/orders"
+        <Kpi label="Open purchase orders" value={k.open_pos} href="#/orders"
              hint={<>{compactMoney(k.open_po_value)} &middot; {k.overdue_pos} overdue</>} />
-        <Kpi icon={Truck} tone="var(--lime)" label="Supplier on-time rate" value={(k.supplier_on_time ?? 0) * 100} href="#/suppliers"
+        <Kpi label="Supplier on-time rate" value={(k.supplier_on_time ?? 0) * 100} href="#/suppliers"
              format={n => (k.supplier_on_time == null ? pct(null) : `${Math.round(n)}%`)} hint="Average across all suppliers" />
       </div>
 
@@ -193,7 +187,7 @@ export default function Dashboard() {
                 <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 11 }} stroke={c.axis} tickLine={false} minTickGap={40} />
                 <YAxis tickFormatter={compactMoney} tick={{ fill: c.muted, fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
                 <Tooltip content={<RevenueTooltip />} cursor={{ stroke: c.axis }} />
-                <Area dataKey="actual" stroke={c.series1} strokeWidth={2.25} fill={c.series1} fillOpacity={0.12} dot={false}
+                <Area dataKey="actual" stroke={c.series1} strokeWidth={2.25} fill={c.series1} fillOpacity={0.06} dot={false}
                       activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} connectNulls={false} />
                 <Line dataKey="forecast" stroke={c.series2} strokeWidth={2.25} strokeDasharray="5 4" dot={false}
                       activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />

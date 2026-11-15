@@ -144,7 +144,7 @@ export const DICT: Record<string, [string, string]> = {
 
   // ---------------------------------------------------------------- landing page
   'Supply chain planning for retail & distribution': ['Планирование цепочки поставок для розницы и дистрибуции', 'Planificación de la cadena de suministro para retail y distribución'],
-  'Reorder the right stock before it runs out.': ['Дозаказывайте нужный товар до того, как он закончится.', 'Repón el stock adecuado antes de que se agote.'],
+  'Reorder the right stock before it runs out': ['Дозаказывайте нужный товар до того, как он закончится', 'Repón el stock adecuado antes de que se agote'],
   'forecasts demand for every product and location from your sales history, flags what is about to run out, and drafts purchase orders using your suppliers’ measured delivery performance.': ['прогнозирует спрос по каждому товару и складу на основе истории продаж, предупреждает о том, что скоро закончится, и готовит заказы поставщикам с учётом их реальной надёжности.', 'prevé la demanda de cada producto y ubicación a partir de tu historial de ventas, avisa de lo que está a punto de agotarse y prepara pedidos de compra según el rendimiento real de tus proveedores.'],
   'Start with sample data': ['Начать с примерных данных', 'Empezar con datos de ejemplo'],
   'How it works': ['Как это работает', 'Cómo funciona'],
@@ -191,7 +191,7 @@ export const DICT: Record<string, [string, string]> = {
   'Order with confidence': ['Заказывайте уверенно', 'Pide con confianza'],
   'Suggestions are grouped into purchase orders by supplier and destination. Create drafts, place them and receive them into stock, with role-based permissions.': ['Рекомендации собираются в заказы по поставщику и складу назначения. Создавайте черновики, размещайте заказы и принимайте товар на склад — с правами доступа по ролям.', 'Las sugerencias se agrupan en pedidos por proveedor y destino. Crea borradores, emítelos y recíbelos en stock, con permisos por rol.'],
   'What it does': ['Возможности', 'Qué hace'],
-  'Everything a buyer needs, in one place': ['Всё, что нужно закупщику, в одном месте', 'Todo lo que necesita un comprador, en un solo lugar'],
+  'Forecasts, reorder points and suppliers in one place': ['Прогнозы, точки дозаказа и поставщики в одном месте', 'Previsiones, puntos de pedido y proveedores en un solo lugar'],
   'Demand forecasts': ['Прогнозы спроса', 'Previsiones de demanda'],
   'Two statistical models per product, tested on recent data. Every forecast comes with an 80% range and its measured error.': ['Две статистические модели на каждый товар, проверенные на свежих данных. У каждого прогноза есть 80% интервал и измеренная ошибка.', 'Dos modelos estadísticos por producto, probados con datos recientes. Cada previsión incluye un intervalo del 80% y su error medido.'],
   'Reorder alerts': ['Сигналы о дозаказе', 'Alertas de reposición'],
@@ -256,14 +256,14 @@ export const DICT: Record<string, [string, string]> = {
   'Nothing on their own. A signal such as a storm warning comes with a suggested change to demand or lead time. It only affects forecasts and reorder points once a manager or admin applies it.': ['Сами по себе — ничего. Сигнал, например штормовое предупреждение, приходит с предложением изменить спрос или срок поставки. Он влияет на прогнозы и точки дозаказа, только когда менеджер или администратор его применит.', 'Nada por sí solas. Una señal, como un aviso de tormenta, llega con un cambio sugerido de demanda o plazo. Solo afecta a las previsiones y puntos de pedido cuando un comprador o administrador la aplica.'],
   'Can I try it without my own data?': ['Можно попробовать без своих данных?', '¿Puedo probarla sin mis datos?'],
   'Yes. The demo opens a private sample company that is deleted after 24 hours, and you can upload your own files into it. Every new account also starts with sample data.': ['Да. Демо открывает закрытую примерную компанию, которая удаляется через 24 часа, и в неё можно загрузить свои файлы. Каждый новый аккаунт тоже начинается с примерных данных.', 'Sí. La demo abre una empresa de ejemplo privada que se borra a las 24 horas, y puedes subir tus propios archivos. Toda cuenta nueva también empieza con datos de ejemplo.'],
-  'Plan purchasing with data, not guesswork.': ['Планируйте закупки по данным, а не наугад.', 'Planifica las compras con datos, no a ojo.'],
+  'Plan purchasing with data, not guesswork': ['Планируйте закупки по данным, а не наугад', 'Planifica las compras con datos, no a ojo'],
   'Start with sample data, then import your own when you’re ready.': ['Начните с примерных данных и загрузите свои, когда будете готовы.', 'Empieza con datos de ejemplo e importa los tuyos cuando quieras.'],
   'Create an account': ['Создать аккаунт', 'Crear una cuenta'],
   'See pricing': ['Посмотреть цены', 'Ver precios'],
 
   // ---------------------------------------------------------------- pricing
-  'Simple pricing, no surprises': ['Простые цены без сюрпризов', 'Precios sencillos, sin sorpresas'],
-  'One price per organization. The price shown is the full price, with no setup fees or hidden charges.': ['Одна цена на организацию. Указана полная цена, без платы за подключение и скрытых платежей.', 'Un precio por organización. El precio mostrado es el total, sin cuotas de alta ni cargos ocultos.'],
+  'One price per organization': ['Одна цена на организацию', 'Un precio por organización'],
+  'The price shown is the full price, with no setup fees or hidden charges.': ['Указана полная цена, без платы за подключение и скрытых платежей.', 'El precio mostrado es el total, sin cuotas de alta ni cargos ocultos.'],
   'Example prices.': ['Примерные цены.', 'Precios de ejemplo.'],
   'These plans are placeholders and are not final.': ['Эти тарифы — заглушки и не окончательные.', 'Estos planes son provisionales y no definitivos.'],
   'Monthly': ['Помесячно', 'Mensual'],
@@ -275,11 +275,7 @@ export const DICT: Record<string, [string, string]> = {
   'We\'ll email you at least 30 days before any price increase.': ['Мы предупредим по почте минимум за 30 дней до повышения цены.', 'Te avisaremos por correo al menos 30 días antes de cualquier subida de precio.'],
 
   // ---------------------------------------------------------------- dashboard
-  'Dashboard · data as of': ['Обзор · данные на', 'Panel · datos al'],
-  'Good morning': ['Доброе утро', 'Buenos días'],
-  'Good afternoon': ['Добрый день', 'Buenas tardes'],
-  'Good evening': ['Добрый вечер', 'Buenas noches'],
-  'Working late': ['Работаете допоздна', 'Trabajando tarde'],
+  'Data as of': ['Данные на', 'Datos al'],
   'You have': ['У вас', 'Tienes'],
   'to look at today. Here’s your stock health across every location.': ['на сегодня. Ниже — состояние запасов на всех складах.', 'que revisar hoy. Este es el estado del stock en todas las ubicaciones.'],
   'Nothing urgent today. Here’s your stock health across every location.': ['Сегодня ничего срочного. Ниже — состояние запасов на всех складах.', 'Nada urgente hoy. Este es el estado del stock en todas las ubicaciones.'],

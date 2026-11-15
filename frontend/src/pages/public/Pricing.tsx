@@ -11,9 +11,9 @@ export default function Pricing() {
   return (
     <div className="marketing">
       <div className="mx-auto max-w-[680px] pt-6 pb-4 text-center max-md:pt-2">
-        <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-brand">Pricing</p>
-        <h1 className="!text-[clamp(2rem,4.5vw,3.25rem)] !font-extrabold !leading-[1.08] !tracking-[-0.04em]">Simple pricing, no surprises</h1>
-        <p className="lead mx-auto">One price per organization. The price shown is the full price, with no setup fees or hidden charges.</p>
+        <p className="eyebrow !mb-2">Pricing</p>
+        <h1 className="!text-[clamp(2rem,4.5vw,3.25rem)] !leading-[1.08] !tracking-[-0.03em]">One price per organization</h1>
+        <p className="lead mx-auto">The price shown is the full price, with no setup fees or hidden charges.</p>
       </div>
       {site.prices_are_examples && (
         <div className="notice warn" role="note"><b>Example prices.</b> These plans are placeholders and are not final.</div>
@@ -29,7 +29,7 @@ export default function Pricing() {
           const price = interval === 'monthly' ? p.monthly : p.yearly
           const saving = p.monthly * 12 - p.yearly
           return (
-            <div className="card plan transition-all duration-300 hover:-translate-y-1 hover:shadow-card" key={p.id}>
+            <div className="card plan transition-shadow hover:shadow-card" key={p.id}>
               <h2 className="!text-[18px]">{p.name}</h2>
               <p className="muted">{p.description}</p>
               <p className="price">{planPrice(site, price)}<span> / {interval === 'monthly' ? 'month' : 'year'}</span></p>
