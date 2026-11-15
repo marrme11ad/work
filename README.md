@@ -146,6 +146,25 @@ npm run secrets -- list
 
 On a hosting provider, set the same names in its secret manager instead. `SECURITY.md` explains the details.
 
+## Running in Docker
+
+The `Dockerfile` builds the website's pages and packs them with the server into one image. The server answers `/api` and sends the pages for every other address, so the whole site runs from one container on one address.
+
+```bash
+docker build -t supply-chain-ai .
+docker run -p 8000:8000 -v scm-data:/data -e PUBLIC_URL=http://localhost:8000 supply-chain-ai
+```
+
+To run it on a hosting provider (Render, Railway, Fly.io or a server of your own):
+
+- **Give it a persistent disk mounted at `/data`.** Every account and all customer data are SQLite files in that folder. Without a disk they are lost on every restart or redeploy. Back the disk up.
+- **Run exactly one container.** The background jobs (digests, signals) run inside the server, and SQLite expects only one server writing to it. Don't scale it out or turn on more workers.
+- **Set the settings and secrets above** in the provider's dashboard: at least `PUBLIC_URL` (the site's `https://` address) and the email server. The container listens on `$PORT` (default 8000), which most providers set themselves.
+- **Set `FORWARDED_ALLOW_IPS`** to the provider's proxy addresses, so rate limits see each visitor's own address rather than the proxy's.
+- **Don't use a serverless host** such as Vercel or Netlify Functions. Their disks are temporary and they don't keep a server running between requests, so data would vanish and background jobs would never run.
+
+The image holds the website only. The phone app (`app.mobile`, `frontend/dist-mobile`) isn't included.
+
 ## Testing payments locally
 
 1. In the Stripe dashboard (test mode), create the products and prices, and copy the secret key.
