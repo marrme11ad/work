@@ -19,13 +19,18 @@ export const LANGS: { code: Lang; label: string; short: string }[] = [
 ]
 const KEY = 'scm_lang'
 
+/** Our own code for a language we have, or null. It returns the code from LANGS, never the value it was given,
+ *  so nothing from outside the code can reach local storage. */
+function known(code: unknown): Lang | null {
+  return LANGS.find(l => l.code === code)?.code ?? null
+}
+
 function detect(): Lang {
   try {
-    const saved = localStorage.getItem(KEY)
-    if (saved === 'en' || saved === 'ru' || saved === 'es') return saved
+    const saved = known(localStorage.getItem(KEY))
+    if (saved) return saved
   } catch { /* storage blocked */ }
-  const browser = (navigator.language || 'en').slice(0, 2).toLowerCase()
-  return browser === 'ru' || browser === 'es' ? browser : 'en'
+  return known((navigator.language || 'en').slice(0, 2).toLowerCase()) ?? 'en'
 }
 
 export const LANG: Lang = detect()
@@ -33,7 +38,10 @@ export const LANG: Lang = detect()
 export const LOCALE = LANG === 'ru' ? 'ru-RU' : LANG === 'es' ? 'es-ES' : 'en-US'
 
 export function setLang(lang: Lang) {
-  try { localStorage.setItem(KEY, lang) } catch { /* storage blocked: lasts until reload */ }
+  // `lang` comes from a <select> on the page, so it is checked here: TypeScript's type isn't checked at run time
+  const code = known(lang)
+  if (!code) return
+  try { localStorage.setItem(KEY, code) } catch { /* storage blocked: lasts until reload */ }
   window.location.reload()
 }
 
@@ -55,7 +63,8 @@ export function t(text: string): string {
   }
   if (out === undefined) return text
   // keep the spaces around the text, which separate it from neighbouring elements
-  const lead = text.match(/^\s*/)![0], trail = text.match(/\s*$/)![0]
+  // (trimStart/trimEnd remove exactly what \s matches, in linear time; a /\s*$/ search is quadratic on long runs of spaces)
+  const lead = text.slice(0, text.length - text.trimStart().length), trail = text.slice(text.trimEnd().length)
   return lead + out + trail
 }
 

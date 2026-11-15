@@ -39,7 +39,7 @@ export default function OrganizationTab() {
           ? <div className="notice">AI answers need the server&rsquo;s <code>ANTHROPIC_API_KEY</code> secret to be set (see SECURITY.md).</div>
           : <label className="check">
               <input type="checkbox" checked={aiEnabled} onChange={e => void switchAi(e.target.checked)} />
-              <span><b>Use AI to answer questions in the Assistant</b></span>
+              <b>Use AI to answer questions in the Assistant</b>
             </label>}
       </div>
       <div className="card">

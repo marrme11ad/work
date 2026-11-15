@@ -51,6 +51,9 @@ export const PATTERNS: Pattern[] = [
   { re: /^([\d,]+) units$/, to: [m => `${m[1]} шт.`, m => `${m[1]} uds.`] },
   { re: /^(\d+) (?:day|days)$/, to: [m => `${m[1]} ${ru(num(m[1]), 'день', 'дня', 'дней')}`, m => `${m[1]} ${num(m[1]) === 1 ? 'día' : 'días'}`] },
   { re: /^Sort by (.+)$/, to: [(m, tr) => `Сортировать: ${tr(capital(m[1])).toLowerCase()}`, (m, tr) => `Ordenar por ${tr(capital(m[1])).toLowerCase()}`] },
+  // Before the general "Remove …" below, which would otherwise match it first. The address is split at its first @,
+  // so there is only one way to match it (\S+@\S+ backtracks in quadratic time).
+  { re: /^Remove ([^\s@]+@\S+) from the organization\?$/, to: [m => `Удалить ${m[1]} из организации?`, m => `¿Quitar a ${m[1]} de la organización?`] },
   { re: /^Remove (.+)$/, to: [m => `Убрать ${m[1]}`, m => `Quitar ${m[1]}`] },
 
   // Import: data checks
@@ -64,9 +67,10 @@ export const PATTERNS: Pattern[] = [
   { re: /^(\d+) suppliers? got a 14-day lead time to start with$/, to: [m => `${m[1]} ${ru(num(m[1]), 'поставщику', 'поставщикам', 'поставщикам')} назначен срок 14 дней для начала`, m => `${m[1]} proveedores con un plazo inicial de 14 días`] },
   { re: /^(\d+) received purchase orders$/, to: [m => `${m[1]} ${ru(num(m[1]), 'полученный заказ', 'полученных заказа', 'полученных заказов')}`, m => `${m[1]} pedidos recibidos`] },
   { re: /^Your data isn't ready for planning yet:$/, to: [() => 'Данные пока не готовы для планирования:', () => 'Tus datos aún no están listos para planificar:'] },
-  { re: /^(.*?)\s*There are also (\d+) smaller things to look at below\.$/, to: [
-    (m, tr) => `${tr(m[1])} Ниже есть ещё ${m[2]} менее важных пункта.`.trim(),
-    (m, tr) => `${tr(m[1])} Abajo hay ${m[2]} cosas menores más que revisar.`.trim()] },
+  // (.*) and trimEnd rather than (.*?)\s*: two repeats in a row that both match spaces backtrack in quadratic time
+  { re: /^(.*)There are also (\d+) smaller things to look at below\.$/, to: [
+    (m, tr) => `${tr(m[1].trimEnd())} Ниже есть ещё ${m[2]} менее важных пункта.`.trim(),
+    (m, tr) => `${tr(m[1].trimEnd())} Abajo hay ${m[2]} cosas menores más que revisar.`.trim()] },
   { re: /^Your data is good enough to plan with\. (\d+) things? would make the plan more accurate, starting with:$/, to: [
     m => `Данных достаточно для планирования. ${m[1]} ${ru(num(m[1]), 'пункт', 'пункта', 'пунктов')} сделают план точнее, начиная с:`,
     m => `Tus datos bastan para planificar. ${m[1]} mejoras harían el plan más preciso, empezando por:`] },
@@ -103,7 +107,7 @@ export const PATTERNS: Pattern[] = [
 
   // Confirmation dialogs with names in them
   { re: /^Cancel PO-(\d+)\?$/, to: [m => `Отменить заказ PO-${m[1]}?`, m => `¿Cancelar el pedido PO-${m[1]}?`] },
-  { re: /^Remove (\S+@\S+) from the organization\?$/, to: [m => `Удалить ${m[1]} из организации?`, m => `¿Quitar a ${m[1]} de la organización?`] },
+  // ("Remove … from the organization?" is under Tables and lists, before the general "Remove …")
 
   // Signals
   { re: /^Updated (.+)$/, to: [m => `Обновлено: ${m[1]}`, m => `Actualizado: ${m[1]}`] },

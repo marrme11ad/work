@@ -760,7 +760,10 @@
   .feature h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
   .feature p { margin: 0; color: var(--text-2); line-height: 1.6; font-size: 14px; }
   .mini-table { margin-top: 4px; }
-  .mini-table td { padding: 8px 0; font-size: 13px; }
+  .mini-table :is(th, td) { padding: 8px 0; font-size: 13px; }
+  /* Each signal's name is its row's heading for screen readers, and looks like an ordinary cell */
+  .mini-table th { color: inherit; font-weight: inherit; white-space: normal; background: none; }
+  .mini-table tr:last-child th { border-bottom: 0; }
   .mini-table td:last-child { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .sev { display: inline-block; width: 8px; height: 8px; border-radius: 99px; margin-right: 8px; vertical-align: middle; }
   .sev.high { background: var(--critical); } .sev.medium { background: var(--orange); } .sev.low { background: var(--neutral); }
