@@ -16,8 +16,6 @@ import json
 import logging
 from datetime import date
 
-import anthropic
-
 from ..database import get_conn, rows
 from ..security import credentials, rate_limiting
 from ..signals import news_ai
@@ -228,6 +226,8 @@ def answer(org_id: int, question: str, history: list[dict], lang: str = "en") ->
         f"<conversation>\n{json.dumps(turns)}\n</conversation>\n\nQuestion: {question}\n\n"
         f"Write the answer, the table's column titles and the suggested questions in {LANGUAGES.get(lang, 'English')}."
     )
+    import anthropic  # here, not at the top: it is most of the server's start-up time
+
     client = anthropic.Anthropic(
         api_key=api_key.reveal(), base_url=news_ai.ANTHROPIC_API_URL, timeout=60.0, max_retries=1
     )

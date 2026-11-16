@@ -12,8 +12,6 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-import anthropic
-
 from ..security import credentials
 from ..signals import news_ai, source_cache
 
@@ -180,6 +178,8 @@ def ai_summary(items: list[dict], lang: str = "en") -> str | None:
     api_key = credentials.get("ANTHROPIC_API_KEY")
     if not api_key or source_cache.ai_calls_today() >= news_ai.DAILY_LIMIT:
         return None
+    import anthropic  # here, not at the top: it is most of the server's start-up time
+
     client = anthropic.Anthropic(
         api_key=api_key.reveal(), base_url=news_ai.ANTHROPIC_API_URL, timeout=45.0, max_retries=1
     )
