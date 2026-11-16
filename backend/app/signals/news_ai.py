@@ -13,8 +13,6 @@ import json
 import logging
 import os
 
-import anthropic
-
 from ..security import credentials
 from . import source_cache
 
@@ -94,6 +92,8 @@ def explain(topic: str, place: str, articles: list[dict]) -> dict | None:
     prompt = (
         f"Topic: {topic}\nPlace: {place}\n\nHeadlines from the last 24 hours:\n<headlines>\n{headlines}\n</headlines>"
     )
+    import anthropic  # here, not at the top: it is most of the server's start-up time
+
     client = anthropic.Anthropic(api_key=api_key.reveal(), base_url=ANTHROPIC_API_URL, timeout=90.0, max_retries=2)
     try:
         source_cache.count_ai_call()

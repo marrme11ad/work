@@ -15,8 +15,6 @@ import json
 import logging
 import re
 
-import anthropic
-
 from ..security import credentials
 from ..signals import news_ai, source_cache
 from .import_recognise import KINDS
@@ -93,6 +91,8 @@ def _ask(sample: dict) -> dict | None:
         f"Kinds and fields the app can import:\n{json.dumps(catalog)}\n\n"
         f"The sheet (column index = position in titles, starting at 0):\n<sheet>\n{json.dumps(sample)}\n</sheet>"
     )
+    import anthropic  # here, not at the top: it is most of the server's start-up time
+
     client = anthropic.Anthropic(
         api_key=api_key.reveal(), base_url=news_ai.ANTHROPIC_API_URL, timeout=60.0, max_retries=1
     )
