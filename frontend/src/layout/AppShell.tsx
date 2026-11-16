@@ -46,8 +46,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
     const Icon = n.icon
     const active = base === n.route || (base === '' && n.route === 'dashboard')
     return (
-      <a key={n.route} href={`#/${n.route}`} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={onClick}
-         style={{ ['--icon' as string]: n.color }}>
+      <a key={n.route} href={`#/${n.route}`} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={onClick}>
         <Icon aria-hidden="true" />{n.label}{count(n.route)}
       </a>
     )
