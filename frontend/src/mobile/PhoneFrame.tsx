@@ -15,7 +15,7 @@ export default function PhoneFrame() {
   return (
     <div className="phone-stage">
       <div className="phone-stage-info">
-        <div className="flex items-center gap-3"><LogoMark size={36} /><b className="text-[17px]">Supply Chain AI</b></div>
+        <div className="flex items-center gap-3"><LogoMark size={36} /><b className="text-base">Supply Chain AI</b></div>
         <h1><Smartphone aria-hidden="true" />Phone app</h1>
         <p>This is the app for phones. On a phone connected to the same network, open this address in the browser, then use
           &ldquo;Add to Home Screen&rdquo; to install it like a regular app.</p>

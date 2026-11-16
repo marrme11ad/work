@@ -62,13 +62,13 @@ function Kpi({ label, value, format, hint, href }:
 function Action({ icon: Icon, tone, href, title, detail }: { icon: LucideIcon; tone: string; href: string; title: ReactNode; detail?: ReactNode }) {
   return (
     <li className="m-0">
-      <a href={href} className="group flex items-center gap-3 rounded-xl px-2 py-2.5 text-foreground no-underline transition-colors hover:bg-muted">
+      <a href={href} className="group flex items-center gap-3 rounded-lg px-2 py-2 text-foreground no-underline transition-colors duration-150 hover:bg-muted">
         <span className="kpi-icon !m-0 !h-9 !w-9 flex-none" style={toneVar(tone)}><Icon aria-hidden="true" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block font-medium leading-snug">{title}</span>
-          {detail && <span className="block truncate text-[12.5px] text-muted-foreground">{detail}</span>}
+          <span className="block text-sm font-medium leading-5">{title}</span>
+          {detail && <span className="block text-[13px] leading-5 text-muted-foreground">{detail}</span>}
         </span>
-        <ArrowRight aria-hidden="true" className="h-4 w-4 flex-none text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        <ArrowRight aria-hidden="true" className="h-4 w-4 flex-none text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5" />
       </a>
     </li>
   )
@@ -100,7 +100,7 @@ export default function Dashboard() {
     <>
       <div className="page-head hello">
         <div>
-          <p className="eyebrow !mb-2">Data as of {shortDate(data.as_of)}</p>
+          <p className="eyebrow">Data as of {shortDate(data.as_of)}</p>
           <h1>Dashboard</h1>
           <p className="sub">
             {actionCount
@@ -120,10 +120,10 @@ export default function Dashboard() {
       </div>
 
       {/* On wide screens the key figures and the two cards below share one five-column grid, so their edges line up */}
-      <div className="grid kpis xl:grid-cols-5">
+      <div className="grid kpis kpis-5">
         <Kpi label="Revenue forecast, next 30 days"
              value={k.revenue_next_30} format={compactMoney}
-             hint={<span className={growth >= 0 ? 'text-[var(--good-text)] font-semibold' : 'text-critical font-semibold'}>{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% <span className="font-normal text-muted-foreground">vs last 30 days</span></span>} />
+             hint={<span className={growth >= 0 ? 'text-good font-medium' : 'text-critical font-medium'}>{growth >= 0 ? '+' : ''}{(growth * 100).toFixed(0)}% <span className="font-normal text-muted-foreground">vs last 30 days</span></span>} />
         <Kpi label="Items needing action" value={k.stockouts + k.at_risk} href="#/inventory"
              hint={<>{k.stockouts} out of stock &middot; {k.at_risk} at risk</>} />
         <Kpi label="Inventory value (at cost)" value={k.inventory_value} format={compactMoney}
@@ -134,8 +134,8 @@ export default function Dashboard() {
              format={n => (k.supplier_on_time == null ? pct(null) : `${Math.round(n)}%`)} hint="Average across all suppliers" />
       </div>
 
-      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-2">
+      <div className="mb-4 grid grid-cols-1 gap-4 min-[1400px]:grid-cols-5">
+        <Card className="min-[1400px]:col-span-2">
           <CardHeader className="mb-2">
             <div>
               <CardTitle>Needs you today</CardTitle>
@@ -155,7 +155,7 @@ export default function Dashboard() {
                 title={`${k.at_risk} at risk of running out`} detail="Below their reorder point" />}
               {k.overdue_pos > 0 && <Action icon={Clock} tone="var(--warning)" href="#/orders"
                 title={`${k.overdue_pos} purchase order${k.overdue_pos === 1 ? ' is' : 's are'} overdue`} detail="Past the expected delivery date" />}
-              {k.suggested_order_value > 0 && <Action icon={ShoppingCart} tone="var(--accent-2)" href="#/orders"
+              {k.suggested_order_value > 0 && <Action icon={ShoppingCart} tone="var(--accent)" href="#/orders"
                 title={`${compactMoney(k.suggested_order_value)} of suggested orders`} detail="Grouped by supplier and destination" />}
               {important.slice(0, 3).map(s => (
                 <Action key={s.id} icon={Radar} tone={s.severity === 'high' ? 'var(--critical)' : 'var(--serious)'} href="#/signals"
@@ -165,7 +165,7 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card className="xl:col-span-3">
+        <Card className="min-[1400px]:col-span-3">
           <CardHeader className="mb-2 flex-wrap">
             <div>
               <CardTitle>Weekly revenue</CardTitle>
@@ -184,12 +184,12 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke={c.grid} vertical={false} />
-                <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 11 }} stroke={c.axis} tickLine={false} minTickGap={40} />
-                <YAxis tickFormatter={compactMoney} tick={{ fill: c.muted, fontSize: 11 }} axisLine={false} tickLine={false} width={56} />
+                <XAxis dataKey="week" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 12 }} stroke={c.axis} tickLine={false} minTickGap={40} />
+                <YAxis tickFormatter={compactMoney} tick={{ fill: c.muted, fontSize: 12 }} axisLine={false} tickLine={false} width={56} />
                 <Tooltip content={<RevenueTooltip />} cursor={{ stroke: c.axis }} />
-                <Area dataKey="actual" stroke={c.series1} strokeWidth={2.25} fill={c.series1} fillOpacity={0.06} dot={false}
+                <Area dataKey="actual" stroke={c.series1} strokeWidth={2} fill={c.series1} fillOpacity={0.05} dot={false}
                       activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} connectNulls={false} />
-                <Line dataKey="forecast" stroke={c.series2} strokeWidth={2.25} strokeDasharray="5 4" dot={false}
+                <Line dataKey="forecast" stroke={c.series2} strokeWidth={2} strokeDasharray="5 4" dot={false}
                       activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -211,7 +211,7 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height={200}>
               <PieChart>
                 <Pie data={STATUS_LIST.map(s => ({ name: STATUS[s].label, value: data.status_counts[s] ?? 0, color: STATUS[s].color }))}
-                     dataKey="value" innerRadius={62} outerRadius={92} paddingAngle={2} cornerRadius={6} stroke="none" startAngle={90} endAngle={-270}>
+                     dataKey="value" innerRadius={72} outerRadius={92} paddingAngle={2} cornerRadius={3} stroke="none" startAngle={90} endAngle={-270}>
                   {STATUS_LIST.map(s => <Cell key={s} fill={STATUS[s].color} />)}
                 </Pie>
               </PieChart>
@@ -266,7 +266,7 @@ export default function Dashboard() {
               <LinkRow key={`${r.product_id}-${r.location_id}`} href={`#/forecast/${r.product_id}`}>
                 <td><StatusBadge status={r.status} /></td>
                 <td><a href={`#/forecast/${r.product_id}`}>{r.name}</a> <span className="muted">{r.sku}</span></td>
-                <td>{r.location}</td>
+                <td className="whitespace-nowrap">{r.location}</td>
                 <td className="num">{r.on_hand}</td>
                 <td className="num">{r.days_of_cover ?? DASH}</td>
                 <td className="num">{r.avg_daily_demand}</td>

@@ -15,8 +15,8 @@ export default function PublicShell({ page, fullBleed = false }: { page: ReactNo
     <div className="public">
       <header className="public-header">
         <div className="public-header-inner">
-          <a href="#/" className="brand-row !p-0">
-            <LogoMark size={28} /><span className="brand">{site.product_name}</span>
+          <a href="#/" className="brand-row !p-0 flex-none" aria-label={site.product_name}>
+            <LogoMark size={28} /><span className="brand whitespace-nowrap max-[480px]:hidden">{site.product_name}</span>
           </a>
           <nav aria-label="Main">
             <a href="#/pricing" className="max-sm:hidden">Pricing</a>

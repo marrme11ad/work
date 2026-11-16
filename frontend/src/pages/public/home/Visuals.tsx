@@ -4,8 +4,9 @@ import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, 
 import { LOCALE, t } from '../../../i18n'
 import { SCORE_WEIGHTS } from './scoreWeights'
 
-const AXIS = { fill: 'var(--muted)', fontSize: 11 }
-const TIP = { borderRadius: 8, border: '1px solid var(--border)', fontSize: 12 }
+const AXIS = { fill: 'var(--muted)', fontSize: 12 }
+const TIP = { borderRadius: 8, border: '1px solid var(--field-border)', background: 'var(--surface-3)', color: 'var(--text)', fontSize: 13 }
+const TIP_TEXT = { color: 'var(--text)' }
 
 /** A deterministic demand series that looks like real sales: a weekday pattern, slow growth and day-to-day noise. */
 const WEEKDAY = [0.9, 0.94, 0.97, 1.0, 1.1, 1.18, 0.91]
@@ -55,9 +56,9 @@ export function ForecastChart({ height = 220 }: { height?: number }) {
         <CartesianGrid stroke="var(--grid)" vertical={false} />
         <XAxis dataKey="day" tick={AXIS} stroke="var(--axis)" tickLine={false} interval={13} />
         <YAxis tick={AXIS} axisLine={false} tickLine={false} width={40} />
-        <Tooltip contentStyle={TIP} />
-        <Area dataKey="band" stroke="none" fill="var(--accent)" fillOpacity={0.1} name={t('80% range')} isAnimationActive={false} />
-        <Line dataKey="actual" stroke="var(--text)" strokeWidth={1.6} dot={false} name={t('Actual')} isAnimationActive={false} />
+        <Tooltip contentStyle={TIP} itemStyle={TIP_TEXT} />
+        <Area dataKey="band" stroke="none" fill="var(--accent)" fillOpacity={0.14} name={t('80% range')} isAnimationActive={false} />
+        <Line dataKey="actual" stroke="var(--series-1)" strokeWidth={1.5} dot={false} name={t('Actual')} isAnimationActive={false} />
         <Line dataKey="forecast" stroke="var(--accent)" strokeWidth={2} strokeDasharray="5 4" dot={false} name={t('Forecast')} isAnimationActive={false} />
         <ReferenceLine x={label(past - 1)} stroke="var(--axis)" strokeDasharray="3 3" />
       </ComposedChart>
@@ -76,8 +77,8 @@ export function CoverBars({ items, height = 190 }: { items: { name: string; days
         <CartesianGrid stroke="var(--grid)" horizontal={false} />
         <XAxis type="number" tick={AXIS} stroke="var(--axis)" tickLine={false} unit=" d" domain={[0, 40]} />
         <YAxis type="category" dataKey="name" tick={{ ...AXIS, fill: 'var(--text-2)' }} axisLine={false} tickLine={false} width={124} />
-        <Tooltip formatter={(_v: number, _n: string, p: { payload?: { days: number } }) => [`${p.payload?.days ?? 0} ${t('days')}`, t('Days of cover')]} contentStyle={TIP} cursor={{ fill: 'var(--surface-2)' }} />
-        <ReferenceLine x={14} stroke="var(--text)" strokeOpacity={0.45} strokeWidth={1.5} strokeDasharray="4 3" label={{ value: t('Reorder point'), fill: 'var(--muted)', fontSize: 10.5, position: 'top' }} />
+        <Tooltip formatter={(_v: number, _n: string, p: { payload?: { days: number } }) => [`${p.payload?.days ?? 0} ${t('days')}`, t('Days of cover')]} contentStyle={TIP} itemStyle={TIP_TEXT} cursor={{ fill: 'var(--surface-2)' }} />
+        <ReferenceLine x={14} stroke="var(--text)" strokeOpacity={0.5} strokeWidth={1.5} strokeDasharray="4 3" label={{ value: t('Reorder point'), fill: 'var(--muted)', fontSize: 12, position: 'top' }} />
         <Bar dataKey="shown" barSize={12} radius={[0, 3, 3, 0]} isAnimationActive={false}>
           {data.map(i => <Cell key={i.name} fill={color(i.days)} />)}
         </Bar>
@@ -116,10 +117,10 @@ export function AccuracyBars({ height = 200 }: { height?: number }) {
         <CartesianGrid stroke="var(--grid)" vertical={false} />
         <XAxis dataKey="model" tick={{ ...AXIS, fill: 'var(--text-2)' }} stroke="var(--axis)" tickLine={false} />
         <YAxis tick={AXIS} axisLine={false} tickLine={false} width={44} />
-        <Tooltip contentStyle={TIP} cursor={{ fill: 'var(--surface-2)' }} />
+        <Tooltip contentStyle={TIP} itemStyle={TIP_TEXT} cursor={{ fill: 'var(--surface-2)' }} />
         <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, color: 'var(--text-2)' }} />
         <Bar dataKey="mae" name={t('MAE (units/day)')} fill="var(--accent)" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-        <Bar dataKey="rmse" name={t('RMSE (units/day)')} fill="#b9c0cc" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="rmse" name={t('RMSE (units/day)')} fill="#55544f" barSize={18} radius={[3, 3, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   )

@@ -14,9 +14,9 @@ function phoneAppPage(): Plugin {
     transformIndexHtml: html => html
       .replace('<title>Supply Chain AI</title>', '<title>Supply Chain AI</title>\n    <link rel="manifest" href="/manifest.webmanifest" />\n'
         + '    <link rel="icon" href="/icon.svg" type="image/svg+xml" />\n    <link rel="apple-touch-icon" href="/icon.svg" />\n'
-        + '    <meta name="theme-color" content="#ffffff" />\n    <meta name="mobile-web-app-capable" content="yes" />\n'
+        + '    <meta name="theme-color" content="#141413" />\n    <meta name="mobile-web-app-capable" content="yes" />\n'
         + '    <meta name="apple-mobile-web-app-capable" content="yes" />\n    <meta name="apple-mobile-web-app-title" content="Supply Chain" />\n'
-        + '    <meta name="apple-mobile-web-app-status-bar-style" content="default" />')
+        + '    <meta name="apple-mobile-web-app-status-bar-style" content="black" />')
       .replace('width=device-width, initial-scale=1.0', 'width=device-width, initial-scale=1.0, viewport-fit=cover'),
   }
 }

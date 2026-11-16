@@ -79,10 +79,10 @@ export default function Inventory() {
           {meta?.categories.map(c => <option key={c}>{c}</option>)}
         </select>
         <span className="muted" role="status">{rows.length} rows &middot; click a column heading to sort</span>
-        {can(user, 'createPO') && <a className="btn primary" style={{ marginLeft: 'auto' }} href="#/orders">Create purchase orders &rarr;</a>}
+        {can(user, 'createPO') && <a className="btn primary ml-auto" href="#/orders">Create purchase orders &rarr;</a>}
       </div>
 
-      <div className="card table-wrap" style={{ padding: 0 }}>
+      <div className="card table-wrap">
         <table>
           <thead>
             <tr>
@@ -98,7 +98,7 @@ export default function Inventory() {
                 <td><StatusBadge status={r.status} /></td>
                 <td><a href={`#/forecast/${r.product_id}`}>{r.name}</a><div className="muted">{r.sku} &middot; {r.category}</div>
                   {r.signal_notes.length > 0 && <div className="sig-note"><a href="#/signals">&#x25CE; Adjusted by signals</a>: {r.signal_notes.join('; ')}</div>}</td>
-                <td>{r.location}</td>
+                <td className="whitespace-nowrap">{r.location}</td>
                 <td className="num"><StockCell productId={r.product_id} locationId={r.location_id} value={r.on_hand}
                                                canEdit={can(user, 'editStock')} onSaved={reload} />
                   {!can(user, 'editStock') && <ReportDialog small buttonLabel="Report" productId={r.product_id} locationId={r.location_id}
@@ -110,7 +110,7 @@ export default function Inventory() {
                 <td className="num">{Math.round(r.reorder_point)}</td>
                 <td className="num"><b>{r.order_qty || DASH}</b></td>
                 <td className="num">{r.order_value ? money(r.order_value) : DASH}</td>
-                <td>{r.projected_stockout ?? DASH}</td>
+                <td className="whitespace-nowrap">{r.projected_stockout ?? DASH}</td>
                 <td>{r.supplier}<div className="muted">{r.lead_days}d lead &middot; ${r.unit_cost.toFixed(2)}</div></td>
               </LinkRow>
             ))}

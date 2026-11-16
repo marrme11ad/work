@@ -66,7 +66,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
     <div className="layout">
       <aside className="sidebar">
         <a href="#/dashboard" className="brand-row">
-          <LogoMark size={30} />
+          <LogoMark size={32} />
           <span className="min-w-0"><span className="brand block">{site.product_name}</span><span className="brand-sub block truncate">{user.org_name}</span></span>
         </a>
         <nav className="nav" aria-label="Main">
@@ -80,20 +80,17 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
         <div className="sidebar-foot">
           {asOf}
           {userChip}
-          <div className="flex items-center justify-between gap-2 px-1.5">
-            <LanguageSwitch />
-            <SoundToggle />
-            <button className="btn small ghost" onClick={signOut}><LogOut aria-hidden="true" />{signOutLabel}</button>
-          </div>
+          <div className="prefs"><LanguageSwitch /><SoundToggle /></div>
+          <button type="button" className="nav-action" onClick={signOut}><LogOut aria-hidden="true" />{signOutLabel}</button>
         </div>
       </aside>
 
       <div className="main-col">
         <header className="mobile-top">
-          <a href="#/dashboard" className="brand-row !p-0">
-            <LogoMark size={26} /><span className="brand">{site.product_name}</span>
+          <a href="#/dashboard" className="brand-row !p-0 min-w-0">
+            <LogoMark size={28} /><span className="brand truncate">{site.product_name}</span>
           </a>
-          <span className="flex items-center gap-2"><LanguageSwitch /><SoundToggle /></span>
+          <span className="flex flex-none items-center gap-2"><LanguageSwitch /><SoundToggle /></span>
         </header>
         {!!user.is_demo && <DemoBanner />}
         <ImportPreviewBanner />
