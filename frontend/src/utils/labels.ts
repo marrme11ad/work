@@ -2,18 +2,18 @@
 import type { SignalKind, Status } from '../api/types'
 import { ICON } from './symbols'
 
-// `ink` keeps the icon glyph legible on light status colours (white on yellow/orange fails contrast)
 import type { ReportCategory } from '../api/types'
 
 export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   shortage: 'Shortage', damage: 'Damage or defect', delay: 'Delay', price: 'Wrong price', other: 'Other',
 }
 
-export const STATUS: Record<Status, { label: string; color: string; icon: string; ink?: string }> = {
+// Urgency runs terracotta, ember, ochre; stock already on order is kraft, overstock is stone, healthy is the accent.
+export const STATUS: Record<Status, { label: string; color: string; icon: string }> = {
   stockout: { label: 'Stockout', color: 'var(--critical)', icon: ICON.cross },
   critical: { label: 'Critical', color: 'var(--serious)', icon: '!' },
-  reorder: { label: 'Reorder', color: 'var(--warning)', icon: ICON.refresh, ink: '#0b0b0b' },
-  on_order: { label: 'Covered by PO', color: 'var(--accent-2)', icon: ICON.arrowRight },
+  reorder: { label: 'Reorder', color: 'var(--warning)', icon: ICON.refresh },
+  on_order: { label: 'Covered by PO', color: 'var(--transit)', icon: ICON.arrowRight },
   overstock: { label: 'Overstock', color: 'var(--neutral)', icon: ICON.triangleUp },
   ok: { label: 'Healthy', color: 'var(--good)', icon: ICON.check },
 }

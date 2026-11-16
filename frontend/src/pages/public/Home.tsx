@@ -1,7 +1,7 @@
 // Public landing page. Describes only what the product actually does: no testimonials, no customer logos,
 // no unverified numbers. Every chart of the product is labelled as sample data.
 //
-// Order: hero with a product preview → the public data it watches → how it works → what it does → forecast
+// Order: hero with a product preview and a strip of facts → the public data it watches → how it works → what it does → forecast
 // accuracy → a reorder-point calculator that explains the maths → questions → call to action.
 import {
   ArrowRight, Boxes, ChevronDown, ClipboardList, CloudLightning, Euro, Factory, FileSpreadsheet, Fuel, Globe2,
@@ -190,14 +190,14 @@ export default function Home() {
                 ? <button className="btn primary large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
                 : <><button className="btn primary large" onClick={() => go('signup')}>Start with sample data<ArrowRight aria-hidden="true" /></button><DemoButton className="btn large" /></>}
             </div>
-            <dl className="hero-facts">
-              <div><dt>Forecast models</dt><dd>Holt-Winters &middot; Linear regression</dd></div>
-              <div><dt>Accuracy metrics</dt><dd>WAPE &middot; MAE &middot; RMSE</dd></div>
-              <div><dt>Data import</dt><dd>CSV &middot; XLSX, any layout</dd></div>
-            </dl>
           </div>
           <ProductPreview />
         </div>
+        <dl className="hero-facts">
+          <div><dt>Forecast models</dt><dd>Holt-Winters &middot; Linear regression</dd></div>
+          <div><dt>Accuracy metrics</dt><dd>WAPE &middot; MAE &middot; RMSE</dd></div>
+          <div><dt>Data import</dt><dd>CSV &middot; XLSX, any layout</dd></div>
+        </dl>
       </section>
 
       {/* What it watches */}
@@ -251,7 +251,7 @@ export default function Home() {
               </ul>
             </div>
           </article>
-          <article className="feature">
+          <article className="feature wide-lg">
             <header><Radar aria-hidden="true" /><h3>Market &amp; location signals</h3></header>
             <p>News spikes, severe weather, holidays, exchange rates and fuel prices come with a suggested change to demand or lead time. Nothing changes until a manager applies it.</p>
             <table className="mini-table">
@@ -267,7 +267,7 @@ export default function Home() {
             <p>Ask questions in your own words, such as &ldquo;what runs out next week?&rdquo;, and get answers from your live data.</p>
             <ul className="tick-list"><li>Answers with tables</li><li>AI answers when your admin turns them on</li></ul>
           </article>
-          <article className="feature">
+          <article className="feature wide">
             <header><ShieldCheck aria-hidden="true" /><h3>Your data stays yours</h3></header>
             <p>Each organization has its own separate database. Export or delete everything at any time.</p>
             <ul className="tick-list"><li>Separate database per company</li><li>Roles for admins, managers and employees</li></ul>
@@ -328,7 +328,7 @@ export default function Home() {
           <p>Start with sample data, then import your own when you&rsquo;re ready.</p>
           <div className="hero-ctas justify-center">
             <button className="btn large cta-white" onClick={() => go(user ? 'dashboard' : 'signup')}>{user ? 'Open the app' : 'Create an account'}<ArrowRight aria-hidden="true" /></button>
-            <button className="btn large cta-outline" onClick={() => go('pricing')}>See pricing</button>
+            <button className="btn large" onClick={() => go('pricing')}>See pricing</button>
           </div>
         </div>
       </section>

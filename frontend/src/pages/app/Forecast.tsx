@@ -108,7 +108,7 @@ function ProductList() {
           {cats.map(c => <option key={c}>{c}</option>)}
         </select>
       </div>
-      <div className="card table-wrap" style={{ padding: 0 }}>
+      <div className="card table-wrap">
         <table>
           <thead>
             <tr>
@@ -126,7 +126,7 @@ function ProductList() {
                   <td className="num">{p.last_30d.toLocaleString()}</td>
                   <td className="num"><b>{p.forecast_30d.toLocaleString()}</b></td>
                   <td className="num"><span aria-hidden="true">{ch >= 0 ? UP : DOWN}</span> {ch >= 0 ? '+' : MINUS}{Math.abs(Math.round(ch * 100))}%</td>
-                  <td>{MODEL_LABEL[p.model] ?? p.model}</td>
+                  <td className="whitespace-nowrap">{MODEL_LABEL[p.model] ?? p.model}</td>
                   <td className="num">{pct(p.wape)}</td>
                   <td className="num">{p.mae.toFixed(2)}</td>
                   <td className="num">{p.rmse.toFixed(2)}</td>
@@ -254,15 +254,15 @@ export default function Forecast({ productId }: { productId: number | null }) {
         <ResponsiveContainer width="100%" height={300}>
           <ComposedChart data={data.points} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={c.grid} vertical={false} />
-            <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 11 }} stroke={c.axis} minTickGap={50} />
-            <YAxis tick={{ fill: c.muted, fontSize: 11 }} axisLine={false} tickLine={false} width={40} />
+            <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fill: c.muted, fontSize: 12 }} stroke={c.axis} minTickGap={50} />
+            <YAxis tick={{ fill: c.muted, fontSize: 12 }} axisLine={false} tickLine={false} width={40} />
             <Tooltip content={<FcTooltip />} cursor={{ stroke: c.axis }} />
             <Area dataKey={(d: FcPoint) => (d.upper != null ? [d.lower, d.upper] : null)} stroke="none"
                   fill={c.series2} fillOpacity={0.15} isAnimationActive={false} activeDot={false} />
             <Line dataKey="actual" stroke={c.series1} strokeWidth={1.5} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />
             <Line dataKey="forecast" stroke={c.series2} strokeWidth={2} strokeDasharray="5 4" dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />
             {data.adjustments.length > 0 && <Line dataKey="adjusted" stroke={c.series2} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} />}
-            {meta && <ReferenceLine x={meta.as_of} stroke={c.axis} label={{ value: 'Today', fill: c.muted, fontSize: 11, position: 'insideTopLeft' }} />}
+            {meta && <ReferenceLine x={meta.as_of} stroke={c.axis} label={{ value: 'Today', fill: c.muted, fontSize: 12, position: 'insideTopLeft' }} />}
           </ComposedChart>
         </ResponsiveContainer>
         </ChartFrame>

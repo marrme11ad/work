@@ -11,9 +11,9 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function CardTitle({ className, children, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('m-0 flex items-center gap-2 text-[15px] font-semibold tracking-tight', className)} {...props}>{children}</h2>
+  return <h2 className={cn('m-0 flex items-center gap-2 text-base font-medium', className)} {...props}>{children}</h2>
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('mt-1 mb-0 text-[13px] text-muted-foreground', className)} {...props} />
+  return <p className={cn('mt-1 mb-0 text-[13px] leading-5 text-muted-foreground', className)} {...props} />
 }

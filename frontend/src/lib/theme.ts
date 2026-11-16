@@ -1,4 +1,4 @@
-// The site has one bright theme. There is no dark mode and nothing is stored in the browser for it.
+// The site has one dark theme. There is no light mode and nothing is stored in the browser for it.
 
 /** Sent on the window if the colours ever change, so charts can re-read them. */
 export const THEME_CHANGED = 'scm:theme-changed'
@@ -7,5 +7,5 @@ export const THEME_CHANGED = 'scm:theme-changed'
 export function initTheme() {
   try { localStorage.removeItem('scm_theme') } catch { /* storage blocked: nothing to clear */ }
   document.documentElement.classList.remove('dark')
-  document.documentElement.style.colorScheme = 'light'
+  document.documentElement.style.colorScheme = 'dark'
 }
