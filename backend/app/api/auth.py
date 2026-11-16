@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import deferred
-from ..accounts import demo, passwords, users
+from ..accounts import demo, passwords, test_account, users
 from ..config import SESSION_COOKIE, TOKEN_HOURS, site
 from ..database import connect, delete_org_files, org_db_path
 from ..notifications import mailer
@@ -227,6 +227,8 @@ def login(body: Login, request: Request, response: Response):
     email = body.email.strip().lower()
     rate_limiting.login_per_address.check(client_address(request))
     rate_limiting.login_per_account.check(email)
+    if test_account.ENABLED and email == test_account.LOGIN:
+        test_account.ensure()  # made on first use, since the data folder may have been emptied
     user = users.one("SELECT * FROM users WHERE email=? AND status='active'", (email,))
     # verify() takes the same time whether or not the account exists, so timing reveals nothing
     if not passwords.verify(body.password, user["password_hash"] if user else None):
@@ -280,6 +282,23 @@ def start_demo(request: Request, response: Response):
     except demo.DemoUnavailable as unavailable:
         raise HTTPException(503, str(unavailable)) from None
     set_session_cookie(response, token, max_age=demo.DEMO_HOURS * 3600)
+    return {"ok": True}
+
+
+@router.post("/test-account")
+def sign_in_to_test_account(request: Request, response: Response):
+    """Sign in to the shared test account without a password (see accounts/test_account.py).
+
+    Off unless SCM_TEST_ACCOUNT=1. Everyone who uses it shares one account, so it is only for a site without
+    real customers. A visitor who is signed in to another account is signed out of it first."""
+    if not test_account.ENABLED:
+        raise HTTPException(404, "The test account is turned off")
+    rate_limiting.login_per_address.check(client_address(request))
+    if (token := request.cookies.get(SESSION_COOKIE)) and (user := users.user_for_session(token)):
+        users.end_session(token)
+        if user["is_demo"]:
+            demo.end(user["org_id"])
+    set_session_cookie(response, users.create_session(test_account.ensure()))
     return {"ok": True}
 
 

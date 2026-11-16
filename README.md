@@ -110,6 +110,8 @@ Open `supply-chain-ai.code-workspace` (or the folder) in VS Code and install the
 
 *Try the demo* on the home page, pricing header and sign-in page gives each visitor a private sample company. Visitors can use everything except email, billing, team invites, data import and export, and organization deletion. The company is deleted when they click *End demo* or after 24 hours. Set `SCM_DISABLE_DEMO=1` to turn it off. `DEMO_MAX_ACTIVE` caps how many demos can exist at once (default 300, about 4 MB each).
 
+*Skip sign-in* on the sign-in page opens one shared test account, a full account with sample data and no demo limits, without signing up or confirming an email address. You can also sign in to it by typing the login `test` and the password `this`. It is off unless `SCM_TEST_ACCOUNT=1`. Everyone who uses it shares the same account, so switch it on only for a site with no real customers.
+
 ## Configuration
 
 Settings come from three places. Keep them apart: only the third may hold anything secret.

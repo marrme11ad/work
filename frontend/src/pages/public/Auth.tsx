@@ -53,11 +53,12 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const submit = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(null)
-    try { await api.post('/auth/login', { email, password }); await refreshUser(); go('dashboard') }
+  const signIn = async (request: () => Promise<unknown>) => {
+    setBusy(true); setError(null)
+    try { await request(); await refreshUser(); go('dashboard') }
     catch (err) { setError((err as Error).message) } finally { setBusy(false) }
   }
+  const submit = (e: FormEvent) => { e.preventDefault(); signIn(() => api.post('/auth/login', { email, password })) }
   return (
     <AuthCard title="Sign in">
       <form onSubmit={submit} noValidate>
@@ -66,6 +67,14 @@ export function Login() {
         <Field id="password" label="Password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
         <button type="submit" className="btn primary full" disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
       </form>
+      {site.test_account_enabled && (
+        <>
+          <button type="button" className="btn full mt-3" disabled={busy} onClick={() => signIn(() => api.post('/auth/test-account'))}>
+            Skip sign-in
+          </button>
+          <p className="hint">Opens a shared test account (login <code>test</code>, password <code>this</code>) without signing up. Anyone can see what you change there.</p>
+        </>
+      )}
       <p><a href="#/forgot">Forgot your password?</a></p>
       <p>New here? <a href="#/signup">Create an account</a></p>
       {site.demo_enabled && <p>Just looking? <DemoButton className="btn link inline" label="Try the demo without signing up" /></p>}

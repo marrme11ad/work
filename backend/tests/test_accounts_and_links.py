@@ -19,7 +19,7 @@ from unittest import mock
 from urllib.parse import quote
 
 from app import deferred
-from app.accounts import privacy_cli, users
+from app.accounts import privacy_cli, test_account, users
 from app.config import site
 from app.database import DATA_DIR, connect, org_db_path, org_files
 from app.notifications import mailer
@@ -280,6 +280,46 @@ class TeamRulesTest(unittest.TestCase):
         with mock.patch("app.api.settings.is_local_development", return_value=False):
             self.assertEqual(post("/api/billing/subscribe", plan, cookies=admin).status, 409)
         self.assertEqual(users.one("SELECT subscription_status FROM organizations")["subscription_status"], "none")
+
+
+class TestAccountTest(unittest.TestCase):
+    """The shared test account (accounts/test_account.py): off by default, one account for everyone."""
+
+    def setUp(self):
+        fresh_state()
+
+    def test_it_is_off_unless_switched_on(self):
+        self.assertFalse(call("GET", "/api/site").json()["test_account_enabled"])
+        self.assertEqual(post("/api/auth/test-account", {}).status, 404)
+        typed = post("/api/auth/login", dict(email=test_account.LOGIN, password=test_account.PASSWORD))
+        self.assertEqual(typed.status, 401)
+        self.assertIsNone(user_row(test_account.LOGIN))
+
+    def test_the_button_and_the_typed_login_open_the_same_full_account(self):
+        with mock.patch.object(test_account, "ENABLED", True):
+            self.assertTrue(call("GET", "/api/site").json()["test_account_enabled"])
+            pressed = post("/api/auth/test-account", {})
+            self.assertEqual(pressed.status, 200, pressed.body)
+            me = call("GET", "/api/auth/me", cookies=pressed.cookies).json()
+            self.assertEqual(me["email"], test_account.LOGIN)
+            self.assertFalse(me["is_demo"])  # a full account, not the demo
+            products = call("GET", "/api/products", headers=OWN_PAGE, cookies=pressed.cookies)
+            self.assertEqual(products.status, 200, products.body)
+            self.assertTrue(products.json())  # starts with sample data
+
+            typed = post("/api/auth/login", dict(email=" Test ", password=test_account.PASSWORD))
+            self.assertEqual(typed.status, 200, typed.body)
+            self.assertEqual(call("GET", "/api/auth/me", cookies=typed.cookies).json()["id"], me["id"])
+            self.assertEqual(users.one("SELECT COUNT(*) AS n FROM users WHERE email=?", (test_account.LOGIN,))["n"], 1)
+            wrong = post("/api/auth/login", dict(email=test_account.LOGIN, password=WRONG_PASSWORD))
+            self.assertEqual(wrong.status, 401)
+
+    def test_a_deleted_test_account_is_made_again(self):
+        with mock.patch.object(test_account, "ENABLED", True):
+            first = test_account.ensure()
+            with users.conn() as c:
+                c.execute("DELETE FROM organizations")
+            self.assertNotEqual(test_account.ensure(), first)
 
 
 class PublicFormsTest(unittest.TestCase):

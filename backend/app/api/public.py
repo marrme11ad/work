@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from ..accounts import billing, demo, users
+from ..accounts import billing, demo, test_account, users
 from ..accounts.users import iso, now
 from ..config import site
 from ..notifications import mailer
@@ -59,6 +59,7 @@ def site_settings():
         "billing": public_billing,
         "signals_ai": news_ai.enabled(),
         "demo_enabled": demo.ENABLED,
+        "test_account_enabled": test_account.ENABLED,
     }
 
 
