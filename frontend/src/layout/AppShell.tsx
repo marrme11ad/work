@@ -8,6 +8,7 @@ import Footer from '../components/Footer'
 import { LogoMark } from '../components/Logo'
 import LanguageSwitch from '../components/LanguageSwitch'
 import SoundToggle from '../components/SoundToggle'
+import ThemeSwitch from '../components/ThemeSwitch'
 import { useApi } from '../hooks/useApi'
 import { useApp } from '../state/appContext'
 import { ROLE_LABEL } from '../state/permissions'
@@ -80,7 +81,7 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
         <div className="sidebar-foot">
           {asOf}
           {userChip}
-          <div className="prefs"><LanguageSwitch /><SoundToggle /></div>
+          <div className="prefs"><LanguageSwitch /><ThemeSwitch /><SoundToggle /></div>
           <button type="button" className="nav-action" onClick={signOut}><LogOut aria-hidden="true" />{signOutLabel}</button>
         </div>
       </aside>
@@ -125,6 +126,10 @@ export default function AppShell({ base, page, user, dataVersion }: { base: stri
             <div className="flex items-center justify-between gap-2">
               {userChip}
               <SoundToggle />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <LanguageSwitch />
+              <ThemeSwitch />
             </div>
             <div className="flex gap-2">
               <button className="btn flex-1" onClick={() => { sheet.current?.close(); void signOut() }}><LogOut aria-hidden="true" />{signOutLabel}</button>

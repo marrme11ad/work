@@ -11,6 +11,7 @@ import { useState } from 'react'
 import DemoButton from '../../components/DemoButton'
 import { useApp } from '../../state/appContext'
 import { SCORE_WEIGHTS } from './home/scoreWeights'
+import HeroArt from './home/HeroArt'
 import { AccuracyBars, CoverBars, ForecastChart, ScoreDonut } from './home/Visuals'
 
 /* ------------------------------------------------------------------ hero preview */
@@ -45,6 +46,7 @@ function ProductPreview() {
   return (
     <div className="preview-window">
       <div className="preview-bar">
+        <span className="win-dots" aria-hidden="true"><i /><i /><i /></span>
         <div className="preview-tabs" role="tablist" aria-label="Product preview">
           {PREVIEW_TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} role="tab" type="button" aria-selected={tab === id} aria-controls={`preview-${id}`} id={`preview-tab-${id}`}
@@ -179,18 +181,21 @@ export default function Home() {
       <section className="hero">
         <div className="hero-grid">
           <div className="hero-copy">
-            <p className="eyebrow">Supply chain planning for retail &amp; distribution</p>
-            <h1 className="display">Reorder the right stock before it runs out</h1>
+            <p className="hero-kicker"><span>Hourly</span>Market &amp; weather signals for every location</p>
+            <h1 className="display">Stock that tells you before it runs out</h1>
             <p className="hero-lead">
-              {site.product_name} forecasts demand for every product and location from your sales history, flags what is about to
-              run out, and drafts purchase orders using your suppliers&rsquo; measured delivery performance.
+              {site.product_name} forecasts demand for every product and location, flags what is about to run out, and drafts
+              purchase orders from your suppliers&rsquo; real delivery times.
             </p>
             <div className="hero-ctas">
               {user
-                ? <button className="btn primary large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
-                : <><button className="btn primary large" onClick={() => go('signup')}>Start with sample data<ArrowRight aria-hidden="true" /></button><DemoButton className="btn large" /></>}
+                ? <button className="btn solid large" onClick={() => go('dashboard')}>Open the app<ArrowRight aria-hidden="true" /></button>
+                : <><button className="btn solid large" onClick={() => go('signup')}>Start with sample data<ArrowRight aria-hidden="true" /></button><DemoButton className="btn large" /></>}
             </div>
           </div>
+          <HeroArt />
+        </div>
+        <div className="hero-product">
           <ProductPreview />
         </div>
         <dl className="hero-facts">

@@ -1,9 +1,10 @@
 /*
  * Design system: Tailwind CSS v4 plus the app's own component classes (.btn, .card, .badge ...).
  *
- * One dark theme. Colours are CSS variables on :root: a warm graphite ramp for every surface, cream text in
- * three roles, and one sage accent for the selection, links, the forecast and "healthy". The only other hues
- * are the three urgency colours (terracotta, ember, ochre) and kraft for stock that is on its way.
+ * Two themes on the same variables: light on :root, dark on :root[data-theme=dark]. lib/theme.ts sets data-theme
+ * from the visitor's choice (Light / Dark / Device). One accent: burgundy, for the selection, links, the forecast
+ * and the main action. The only other hues carry meaning: the urgency ramp (critical, serious, warning), good,
+ * and transit for stock that is on its way.
  * The same variables are exposed to Tailwind under shadcn/ui names (bg-background, text-muted-foreground,
  * bg-primary ...) in the @theme block, so utilities and component classes always match.
  *
@@ -16,56 +17,99 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
-/* The one theme is already dark, so there is no second variant: `dark:` utilities never match. */
-@custom-variant dark (&:where(.never-dark, .never-dark *));
+/* `dark:` utilities follow the chosen theme */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 :root {
-  color-scheme: dark;
-  /* Neutrals: graphite with a slight warm tint, deepest to highest */
-  --sidebar: #0f0f0e;
-  --page: #141413;
-  --surface: #1a1a18;
-  --surface-2: #232320;
-  --surface-3: #2e2e2a;
-  /* Text: primary, secondary, muted (meta and captions only) */
-  --text: #ecebe6;
-  --text-2: #a9a7a0;
-  --muted: #8f8d86;
-  /* Hairlines are the text colour at low opacity */
-  --border: rgba(236, 235, 230, 0.08);
-  --field-border: rgba(236, 235, 230, 0.16);
-  --grid: rgba(236, 235, 230, 0.06);
-  --axis: rgba(236, 235, 230, 0.18);
-  /* One accent: sage. It marks the selection, links, the forecast and healthy stock. */
-  --accent: #8ec28a;
-  --accent-2: #8ec28a;
-  --accent-strong: #a6d2a2;
-  --accent-ink: #11150f;
-  --accent-soft: rgba(142, 194, 138, 0.12);
-  --link: #8ec28a;
-  --focus: #8ec28a;
-  --brand: #8ec28a;
-  /* Meaning only: how urgent a stock problem is, and stock that is already on order */
-  --critical: #e2685a;
-  --danger: #e2685a;
-  --serious: #e0915a;
-  --warning: #d6b25e;
-  --good: #8ec28a;
-  --good-text: #8ec28a;
-  --transit: #b7a78a;
-  --neutral: #7d7b75;
+  color-scheme: light;
+  /* Neutrals: warm paper white, ink with a hint of wine */
+  --sidebar: #f7f4f4;
+  --page: #faf8f8;
+  --surface: #ffffff;
+  --surface-2: #f3eff0;
+  --surface-3: #e7dfe1;
+  --text: #1a1315;
+  --text-2: #54474c;
+  --muted: #7a6c71;
+  --border: rgba(26, 19, 21, 0.10);
+  --field-border: rgba(26, 19, 21, 0.18);
+  --grid: rgba(26, 19, 21, 0.07);
+  --axis: rgba(26, 19, 21, 0.20);
+  /* One accent: burgundy */
+  --accent: #8e1b3a;
+  --accent-2: #a8264a;
+  --accent-strong: #741530;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(142, 27, 58, 0.07);
+  --link: #8e1b3a;
+  --focus: #a8264a;
+  --brand: #8e1b3a;
+  /* Meaning only */
+  --critical: #c8283f;
+  --danger: #c8283f;
+  --serious: #c96a2b;
+  --warning: #a8840f;
+  --good: #2f8a55;
+  --good-text: #23774a;
+  --transit: #8a7556;
+  --neutral: #9a8f93;
   --warn-bg: color-mix(in srgb, var(--warning) 9%, var(--surface));
-  --error-bg: color-mix(in srgb, var(--critical) 10%, var(--surface));
-  /* Charts: what happened is drawn in the text colour, what is forecast in the accent */
-  --series-1: #dcdad3;
-  --series-2: #8ec28a;
-  /* Depth comes from the surface steps and hairlines. Only things that float over the page cast a shadow. */
-  --shadow-float: 0 16px 48px rgba(0, 0, 0, 0.5);
-  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --error-bg: color-mix(in srgb, var(--critical) 8%, var(--surface));
+  /* Charts: what happened in the text colour, what is forecast in the accent */
+  --series-1: #3a2f33;
+  --series-2: #8e1b3a;
+  --hero-dot: rgba(142, 27, 58, 0.16);
+  --shadow-float: 0 16px 48px rgba(26, 19, 21, 0.16);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   /* Motion: one curve, two durations for feedback and menus (entrances are 360ms, see --animate-enter) */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 150ms;
   --menu: 200ms;
+}
+
+:root[data-theme=dark] {
+  color-scheme: dark;
+  /* Neutrals: near-black with a wine undertone */
+  --sidebar: #0e0b0d;
+  --page: #121012;
+  --surface: #181518;
+  --surface-2: #211d20;
+  --surface-3: #2d272b;
+  --text: #f1ecee;
+  --text-2: #b4aaae;
+  --muted: #918589;
+  --border: rgba(241, 236, 238, 0.08);
+  --field-border: rgba(241, 236, 238, 0.16);
+  --grid: rgba(241, 236, 238, 0.06);
+  --axis: rgba(241, 236, 238, 0.18);
+  --accent: #b3264d;
+  --accent-2: #e35d80;
+  --accent-strong: #c92f5a;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(227, 93, 128, 0.12);
+  --link: #ee88a3;
+  --focus: #e35d80;
+  --brand: #e35d80;
+  --critical: #ef5a6f;
+  --danger: #ef5a6f;
+  --serious: #e8915a;
+  --warning: #d6b25e;
+  --good: #6fc48f;
+  --good-text: #7fd09e;
+  --transit: #b7a78a;
+  --neutral: #7b7175;
+  --warn-bg: color-mix(in srgb, var(--warning) 9%, var(--surface));
+  --error-bg: color-mix(in srgb, var(--critical) 10%, var(--surface));
+  --series-1: #ddd5d8;
+  --series-2: #e35d80;
+  --hero-dot: rgba(227, 93, 128, 0.22);
+  --shadow-float: 0 16px 48px rgba(0, 0, 0, 0.55);
+  --highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Before lib/theme.ts runs (a split second), the empty page follows the device */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) { background: #121012; }
 }
 
 @theme inline {
@@ -285,7 +329,7 @@
   /* Column headings may wrap onto a second line, so a long heading (in any language) doesn't force the table wider than its card */
   th {
     text-align: left; vertical-align: bottom; color: var(--muted); font-weight: 500; font-size: 13px; line-height: 16px;
-    padding: 10px 12px; border-bottom: 1px solid var(--border); background: rgba(236, 235, 230, 0.025);
+    padding: 10px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--text) 2.5%, transparent);
   }
   td { padding: 12px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
   tbody tr:last-child td { border-bottom: 0; }
@@ -339,7 +383,7 @@
   .btn:active { transform: scale(0.98); }
   /* The primary action is the brightest thing in the chrome: cream with dark text */
   .btn.primary { color: var(--page); border-color: transparent; background: var(--text); box-shadow: none; }
-  .btn.primary:hover { background: #ffffff; color: var(--page); }
+  .btn.primary:hover { background: var(--accent-strong); color: var(--accent-ink); }
   .btn.small { padding: 5px 12px; min-height: 32px; font-size: 13px; }
   .btn.large { padding: 12px 20px; min-height: 48px; font-size: 15px; border-radius: 10px; }
   .btn.full { width: 100%; margin-top: 4px; }
@@ -899,7 +943,7 @@
   .cta-band { text-align: center; padding: 64px 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
   .cta-band p { font-size: 18px; line-height: 28px; color: var(--text-2); margin: 12px auto 0; max-width: 540px; }
   .cta-band .btn.cta-white { background: var(--text); color: var(--page); border-color: transparent; box-shadow: none; }
-  .cta-band .btn.cta-white:hover { background: #ffffff; }
+  .cta-band .btn.cta-white:hover { background: var(--accent-strong); }
 
   @media (max-width: 1000px) {
     .hero-grid, .split { grid-template-columns: minmax(0, 1fr); }
@@ -1191,3 +1235,93 @@
   }
   .phone-device iframe { width: 100%; height: 100%; border: 0; border-radius: 36px; background: var(--page); display: block; }
 }
+
+/* ================================================================ burgundy: two themes, theme picker, dot-matrix hero
+   Loaded last so it refines the pieces above. Both themes run on the same variables. */
+@layer components {
+  /* ---------- Buttons: the main action is burgundy; "solid" is the inverse of the page */
+  .btn.primary { color: var(--accent-ink); background: var(--accent); }
+  .btn.primary:hover { background: var(--accent-strong); color: var(--accent-ink); }
+  .btn.solid { color: var(--page); background: var(--text); border-color: transparent; box-shadow: none; }
+  .btn.solid:hover { background: color-mix(in srgb, var(--text) 86%, var(--page)); }
+  th { background: color-mix(in srgb, var(--text) 2.5%, transparent); }
+
+  /* ---------- Theme picker */
+  .theme-switch {
+    display: inline-flex; align-items: center; gap: 2px; padding: 3px; height: 36px; border-radius: 10px; flex: none;
+    border: 1px solid var(--field-border); background: var(--surface);
+  }
+  .theme-switch button {
+    width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--muted);
+    transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+  }
+  .theme-switch button svg { width: 15px; height: 15px; }
+  .theme-switch button:hover { color: var(--text); }
+  .theme-switch button.on { color: var(--text); background: var(--surface-3); }
+  .theme-switching, .theme-switching * { transition: none !important; }
+
+  /* ---------- Public header: brand and section links on the left */
+  .public-header-left { display: flex; align-items: center; gap: 32px; min-width: 0; }
+  .public-links { display: flex; gap: 24px; }
+  .public-links a { color: var(--text-2); text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .public-links a:hover { color: var(--text); }
+  .public-header-left .public-links { flex: none; }
+  @media (max-width: 1279px) {
+    .public-header-left { gap: 24px; }
+    .public-header nav[aria-label=Main] { gap: 8px 12px; }
+    .public-header .lang-switch select { width: 40px; padding: 0; color: transparent; background-image: none; }
+    .public-header .lang-switch svg { left: 12px; }
+  }
+  @media (max-width: 767px) { .public-header .public-links { display: none; } }
+
+  /* ---------- Landing */
+  .home .eyebrow { font-family: var(--font-mono); font-size: 13px; color: var(--accent-2); }
+  .hero-grid { padding-bottom: 48px; }
+  .hero-kicker {
+    display: inline-flex; align-items: center; gap: 10px; margin: 0 0 24px; padding: 4px 12px 4px 4px; border-radius: 99px;
+    font-size: 13px; line-height: 20px; color: var(--text-2); border: 1px solid var(--border); background: var(--surface);
+  }
+  .hero-kicker span { font: 500 12px var(--font-mono); padding: 2px 8px; border-radius: 99px; white-space: nowrap; color: var(--accent-ink); background: var(--accent); }
+
+  .hero-art { position: relative; width: 100%; aspect-ratio: 560 / 440; min-width: 0; }
+  .hero-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .hero-note {
+    position: absolute; padding: 2px 8px; border-radius: 6px; white-space: nowrap;
+    font: 500 12px/20px var(--font-mono); color: var(--accent-ink); background: var(--accent);
+    animation: note-in 600ms var(--ease) both;
+  }
+  .hero-note:nth-of-type(2) { animation-delay: 120ms; }
+  .hero-note:nth-of-type(3) { animation-delay: 240ms; }
+  .hero-note:nth-of-type(4) { animation-delay: 360ms; }
+  .hero-note.warn { background: var(--text); color: var(--page); }
+
+  .hero-product { max-width: var(--wrap); margin: 0 auto; padding: 0 24px 40px; }
+  .hero-product .preview-body { padding: 20px; }
+  .win-dots { display: inline-flex; gap: 6px; padding-left: 4px; }
+  .win-dots i { width: 10px; height: 10px; border-radius: 99px; background: var(--surface-3); }
+  .feature header svg, .steps-row .step-num { color: var(--accent-2); }
+
+  /* Call to action: the inverse of the page in the light theme, a deep burgundy panel in the dark one */
+  .cta-band { background: var(--text); color: var(--page); border: 0; }
+  .cta-band .display-2 { color: var(--page); }
+  .cta-band p { color: color-mix(in srgb, var(--page) 72%, transparent); }
+  .cta-band .btn.cta-white { background: var(--accent); color: var(--accent-ink); }
+  .cta-band .btn.cta-white:hover { background: var(--accent-strong); }
+  .cta-band .btn.cta-outline { background: transparent; color: var(--page); border-color: color-mix(in srgb, var(--page) 30%, transparent); }
+  .cta-band .btn.cta-outline:hover { background: color-mix(in srgb, var(--page) 8%, transparent); }
+  :root[data-theme=dark] .cta-band { background: #3a0f1d; color: var(--text); box-shadow: inset 0 0 0 1px rgba(227, 93, 128, 0.18); }
+  :root[data-theme=dark] .cta-band .display-2 { color: var(--text); }
+  :root[data-theme=dark] .cta-band p { color: var(--text-2); }
+  :root[data-theme=dark] .cta-band .btn.cta-white { background: var(--text); color: var(--page); }
+  :root[data-theme=dark] .cta-band .btn.cta-outline { color: var(--text); border-color: rgba(255, 255, 255, 0.25); }
+
+  /* ---------- App shell */
+  .nav a.active svg, .tabbar .active { color: var(--accent-2); }
+
+  @media (max-width: 1000px) { .hero-art { max-width: 560px; margin: 0 auto; } }
+  @media (max-width: 640px) {
+    .hero-product { padding: 0 16px 32px; }
+    .hero-note { font-size: 10px; line-height: 16px; padding: 2px 6px; }
+  }
+}
+@keyframes note-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }

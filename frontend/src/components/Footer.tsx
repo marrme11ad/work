@@ -2,6 +2,7 @@
 import { useApp } from '../state/appContext'
 import { openCookieSettings } from '../utils/cookieConsent'
 import { LogoMark } from './Logo'
+import ThemeSwitch from './ThemeSwitch'
 
 export default function Footer() {
   const { site } = useApp()
@@ -25,6 +26,8 @@ export default function Footer() {
           <a href="#/privacy-request">Privacy request / delete my data</a>
           {site.analytics.enabled && <button className="btn link" onClick={openCookieSettings}>Cookie settings</button>}
         </nav>
+        {/* Phones have no room for the theme picker in the top bar */}
+        <div className="sm:hidden"><ThemeSwitch /></div>
       </div>
     </footer>
   )
