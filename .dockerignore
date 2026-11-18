@@ -1,0 +1,21 @@
+# Keep customer data, secrets and local build leftovers out of the image (and out of the build upload).
+**/.git
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.ruff_cache
+**/.venv
+**/.env
+**/*.env
+**/*.pem
+**/*.key
+**/*.log
+backend/data
+backend/tests
+frontend/dist
+frontend/dist-mobile
+.github
+.vscode
+.impeccable
+frontend/.impeccable
+run-settings
